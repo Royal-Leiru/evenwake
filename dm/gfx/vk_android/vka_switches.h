@@ -256,6 +256,8 @@
     X(DM_VK_IND_PEEK,            0, live, draw, "1", 0, "1: logs each indirect draw's arguments as guest memory holds them while the draw is recorded (what the GPU...") \
     X(DM_VK_IND_PEEK_LINES,      200, live, draw, "", 0, "=<n>: with DM_VK_IND_PEEK, how many ordinary lines are logged (default 200)") \
     X(DM_VK_INSTANCE,            0, live, draw, "", 0, "1: runs of direct indexed draws that repeat one mesh and move only one vertex and one pixel uniform block by...") \
+    X(DM_VK_INSTANCE_FIRST,      1, live, draw, "", 0, "0: an instanced run starts only at a mesh's second draw; by default a draw whose pipeline has formed a run before starts one at once, as its first instance") \
+    X(DM_VK_INSTANCE_VONLY,      1, live, draw, "", 0, "0: no vertex-only instanced runs (only the vertex shader's object block moves; the pixel shader stays as it is)") \
     X(DM_VK_INSTANCE_FAST,       1, live, draw, "", 0, "0: a draw joins an instanced run only through the full path (the descriptor walk), never by the fast...") \
     X(DM_VK_KGSL_FILTER,         1, restart, dev, "", 0, "0: leaves the Vulkan driver's own kernel calls as they are; with 1 the libraries the driver brings call ioctl...") \
     X(DM_VK_KIRBY_PROBE_SHOT,    0, live, draw, "", 1, "Kirby over-lit menu hunt: a probe screenshot request") \
@@ -546,6 +548,8 @@
     X(DM_VK_XP_DISCARD,          0, live, perf, "", 0, "1: to 7 (Android, live, 0 = off) an experiment with a wrong picture: rasterizer discard for the draws of one...") \
     X(DM_VK_XP_DISCARD_W,        0, live, perf, "", 0, "=<px>: DM_VK_XP_DISCARD only in passes whose target is that many pixels wide") \
     X(DM_VK_ANISO_MAX,           0, restart, perf, "", 0, "=<n>: the game's samplers' anisotropy capped at n (0: as the game asks); a picture trade") \
+    X(DM_VK_XP_DRAWSEQ,          0, live, perf, "", 0, "=<passes>: an experiment that only counts: for that many passes of 50 draws or more, what consecutive draws share (pipeline, descriptors but for moved uniform blocks, vertex streams, mesh) and so how many draws would be left if such runs were merged; one drawseq line a pass") \
+    X(DM_VK_XP_INSTWHY,          0, live, perf, "", 0, "1: with DM_VK_INSTANCE, an instwhy line every 2000 passes: why draws are not part of an instanced run (the first reason that holds)") \
     X(DM_VK_XP_NOBAR,            0, live, perf, "", 0, "=<mask>: an experiment that may break the picture: the full barriers left out by origin (1 pass ends, 2 dispatches, 4 mesh emulation, 8 others)") \
     X(DM_VK_XP_SCISSOR,          0, live, perf, "", 0, "=<px>: an experiment with a wrong picture: every draw's scissor is cut to px x px pixels, to split a pass's...") \
     X(DM_VK_XP_TS,               0, live, perf, "", 0, "=<mask>: an experiment: a bottom-of-pipe timestamp (on Turnip a wait for idle) after a pass end's barrier...") \
