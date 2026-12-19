@@ -1516,10 +1516,14 @@ fail:
 // cold path; any other address goes through H itself. Mode 9 is a diagnostic with a wrong picture: every raw load (the wide helper's, and the one-word functions
 // cache_raw_loads made) reads the table's sink with no lookup, the bound of what a cheaper lookup can give. NULL with err empty: no wide helper, no call of it, or another
 // mode; NULL with err: a function that looks like a wide helper is refused (the module is then used as it is)
-enum { RL_SCFunction = 7, RL_CompositeExtract = 81, RL_IMul = 132, RL_LogicalOr = 166, RL_LogicalAnd = 167, RL_UGreaterThan = 172, RL_UGreaterThanEqual = 174,
+enum { RL_SCFunction = 7, RL_CompositeExtract = 81, RL_ISub = 130, RL_IMul = 132, RL_LogicalOr = 166, RL_LogicalAnd = 167, RL_UGreaterThan = 172, RL_UGreaterThanEqual = 174,
        RL_ULessThan = 176, RL_BitwiseAnd = 199, RL_EmitVertex = 218, RL_EndStreamPrimitive = 221, RL_ControlBarrier = 224, RL_MemoryBarrier = 225, RL_AtomicLoad = 227,
        RL_AtomicXor = 242, RL_MAXST = 4, RL_MAXMEM = 4, RL_MAXPRIV = 32, RL_MAXEXT = 16, RL_MAXCAST = 8 };
-enum { RLC_FF0 = 9, RLC_ONES = 10, RLC_N = 11 };   // the uint constants G uses: 0..8 at their value, 0xff0, 0xffffffff
+enum { RLC_FF0 = 9, RLC_ONES = 10, RLC_HI0 = 11, RLC_NHI = 12, RLC_ZHI = 13, RLC_N = 14 };   // the uint constants G uses: 0..8 at their value, 0xff0, 0xffffffff, mode 2's window
+// Mode 2's window (vka_spv_rawload_window): the 4 GiB blocks [hi0, hi0 + nhi) that hold the guest block when every pool segment is imported at its own address
+// (DM_VK_GIDENT), and the zero page's address (zhi << 32) that any other address reads; nhi 0: mode 2 is refused
+static uint32_t g_rl_hi0, g_rl_nhi, g_rl_zhi;
+void vka_spv_rawload_window(uint32_t hi0, uint32_t nhi, uint32_t zhi) { g_rl_hi0 = hi0; g_rl_nhi = nhi; g_rl_zhi = zhi; }
 #define RLI(n, op) ((uint32_t)(n) << 16 | (uint32_t)(op))
 #define RE(...) do { uint32_t x_[] = {__VA_ARGS__}; if (!put_n(o, x_, sizeof x_ / 4)) return 0; } while (0)
 typedef struct { const uint32_t *w; size_t nw, first_fn; uint32_t bound, *at; } rl_mod;   // at[id]: the word where id is defined (0: nowhere)
@@ -1706,13 +1710,27 @@ static int rl_emit_g9(vec_t *o, uint32_t *nb, const rl_helper *h, const rl_ids *
     RE(RLI(2, OpReturnValue), r, RLI(1, OpFunctionEnd));
     return 1;
 }
+// mode 2 (identity guest memory): straight line: inside the window the load is at the address itself, any other address reads the zero page (an address in no pool
+// read the sink's zeros before): one subtraction, one compare, two selects, no table word read and no branch
+static int rl_emit_g2(vec_t *o, uint32_t *nb, const rl_helper *h, const rl_ids *t, uint32_t g, uint32_t ret, uint32_t ft, const uint32_t pt[2], int wide) {
+    uint32_t plo = (*nb)++, phi = (*nb)++, l0 = (*nb)++, d = (*nb)++, in = (*nb)++, al = (*nb)++, ah = (*nb)++;
+    if (!rl_begin(o, ret, g, ft, pt, plo, phi, l0)) return 0;
+    uint32_t lo = rl_as_u32(o, nb, t, pt[0], plo), hi = lo ? rl_as_u32(o, nb, t, pt[1], phi) : 0;
+    if (!hi) return 0;
+    RE(RLI(5, RL_ISub), t->u32, d, hi, t->c[RLC_HI0], RLI(5, RL_ULessThan), t->t_bool, in, d, t->c[RLC_NHI],
+       RLI(6, OpSelect), t->u32, al, in, lo, t->c[0], RLI(6, OpSelect), t->u32, ah, in, hi, t->c[RLC_ZHI]);
+    uint32_t v = rl_load(o, nb, h, t, al, ah), r = v && wide ? rl_words(o, nb, h, t, v) : v;
+    if (!r) return 0;
+    RE(RLI(2, OpReturnValue), r, RLI(1, OpFunctionEnd));
+    return 1;
+}
 uint32_t *vka_spv_rawload(const uint32_t *w, size_t nw, int mode, size_t *out_nw, int *calls, char *err, size_t errn) {
 #undef FAIL
 #define FAIL(...) do { snprintf(err, errn, __VA_ARGS__); goto fail; } while (0)
 #define E(...) do { uint32_t x_[] = {__VA_ARGS__}; if (!put_n(&o, x_, sizeof x_ / 4)) FAIL("out of memory"); } while (0)
     rl_mod m = {w, nw, nw, 0, NULL}; vec_t o = {0}; size_t *fa = NULL, *fe = NULL; uint32_t *redir = NULL, *gv = NULL; rl_helper h = {0}; rl_ids t = {0}; int nh = 0, any = 0;
     *calls = 0; if (errn) err[0] = 0;
-    if (mode != 1 && mode != 9) return NULL;
+    if (mode != 1 && mode != 9 && !(mode == 2 && g_rl_nhi)) return NULL;
     if (nw < 5 || w[0] != 0x07230203 || nw > UINT32_MAX) { snprintf(err, errn, "not SPIR-V"); return NULL; }
     for (size_t i = 5; i < nw;) {   // the common case first: no physical pointer, so no raw load
         uint32_t len = w[i] >> 16;
@@ -1762,13 +1780,13 @@ uint32_t *vka_spv_rawload(const uint32_t *w, size_t nw, int mode, size_t *out_nw
         if (w[fa[f] + 2] == h.fn) continue;
         for (size_t i = fa[f] + (w[fa[f]] >> 16); i < fe[f]; i += w[i] >> 16) {
             uint32_t op = w[i] & 0xffff, len = w[i] >> 16, p = 0;
-            if (rl_uses(w + i, h.l)) FAIL("wide raw load helper %u: its index of the entry chosen last is used outside it", h.fn);
+            if (mode == 1 && rl_uses(w + i, h.l)) FAIL("wide raw load helper %u: its index of the entry chosen last is used outside it", h.fn);
             if (op == OpFunctionCall && len >= 4 && w[i + 3] == h.fn) nc++;
             if ((op == OpStore || op == OpCopyMemory || op == OpCopyMemorySized || op == OpAtomicStore) && len >= 2) p = w[i + 1];
             else if (op > RL_AtomicLoad && op <= RL_AtomicXor && len >= 4) p = w[i + 3];
             for (int c = 0; c < RL_MAXCAST && (rl_op(&m, p) == OpAccessChain || rl_op(&m, p) == OpInBoundsAccessChain || rl_op(&m, p) == OpPtrAccessChain || rl_op(&m, p) == OpCopyObject); c++)
                 p = rl_w(&m, p, 3);
-            if (p && p == h.tb) FAIL("wide raw load helper %u: the shader writes its pool table", h.fn);
+            if (mode == 1 && p && p == h.tb) FAIL("wide raw load helper %u: the shader writes its pool table", h.fn);
         }
     }
     if (!nc) goto none;
@@ -1779,21 +1797,21 @@ uint32_t *vka_spv_rawload(const uint32_t *w, size_t nw, int mode, size_t *out_nw
     for (int k = 0; k < RLC_N; k++) t.c[k] = nb++;
     if (mode == 1) for (int k = 0; k < 6; k++) t.k[k] = nb++;
     g = nb++;
-    if (!(redir = calloc(m.bound, 4)) || !(gv = calloc(nf * 5, 4))) FAIL("out of memory");   // gv: per G9v its id, function type, return type, parameter types
+    if (!(redir = calloc(m.bound, 4)) || !(gv = calloc(nf * 6, 4))) FAIL("out of memory");   // gv: per G9v its id, function type, return type, parameter types
     redir[h.fn] = g; size_t ngv = 0;
-    for (size_t f = 0; f < nf && mode == 9; f++) {
+    for (size_t f = 0; f < nf && mode != 1; f++) {
         uint32_t fid = w[fa[f] + 2], pt[2], k = 0;
         if (fid == entry || fid == h.fn || fid >= m.bound || !rl_rawv4(&m, fa[f], fe[f], h.vty, pt)) continue;
-        while (k < ngv && gv[5 * k + 1] != w[fa[f] + 4]) k++;
-        if (k == ngv) { gv[5 * k] = nb++; gv[5 * k + 1] = w[fa[f] + 4]; gv[5 * k + 2] = h.vty; gv[5 * k + 3] = pt[0]; gv[5 * k + 4] = pt[1]; ngv++; }
-        redir[fid] = gv[5 * k];
+        while (k < ngv && gv[6 * k + 1] != w[fa[f] + 4]) k++;
+        if (k == ngv) { gv[6 * k] = nb++; gv[6 * k + 1] = w[fa[f] + 4]; gv[6 * k + 2] = h.vty; gv[6 * k + 3] = pt[0]; gv[6 * k + 4] = pt[1]; gv[6 * k + 5] = fid; ngv++; }
+        redir[fid] = gv[6 * k];
     }
     // Pass 2: copy; the declarations before the first function; K0..K5 in the 1.4 interface; the calls retargeted; then G (and the G9v)
     if (!put_n(&o, w, 5)) FAIL("out of memory");
     for (size_t i = 5; i < nw;) {
         uint32_t op = w[i] & 0xffff, len = w[i] >> 16;
         if (i == m.first_fn) {
-            static const uint32_t cv[RLC_N] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 0xff0, 0xffffffff};
+            const uint32_t cv[RLC_N] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 0xff0, 0xffffffff, g_rl_hi0, g_rl_nhi, g_rl_zhi};
             if (mk_bool) E(RLI(2, OpTypeBool), mk_bool);
             if (mk_v2) E(RLI(4, OpTypeVector), mk_v2, t.u32, 2);
             if (mk_u64) E(RLI(4, OpTypeInt), mk_u64, 64, 0);
@@ -1808,8 +1826,9 @@ uint32_t *vka_spv_rawload(const uint32_t *w, size_t nw, int mode, size_t *out_nw
         } else if (!put_n(&o, w + i, len)) FAIL("out of memory");
         i += len;
     }
-    if (mode == 1 ? !rl_emit_g1(&o, &nb, &h, &t, g) : !rl_emit_g9(&o, &nb, &h, &t, g, h.ret, h.ftype, h.pt, 1)) FAIL("out of memory");
-    for (size_t k = 0; k < ngv; k++) if (!rl_emit_g9(&o, &nb, &h, &t, gv[5 * k], gv[5 * k + 2], gv[5 * k + 1], gv + 5 * k + 3, 0)) FAIL("out of memory");
+    if (mode == 1 ? !rl_emit_g1(&o, &nb, &h, &t, g) : mode == 2 ? !rl_emit_g2(&o, &nb, &h, &t, g, h.ret, h.ftype, h.pt, 1) : !rl_emit_g9(&o, &nb, &h, &t, g, h.ret, h.ftype, h.pt, 1)) FAIL("out of memory");
+    for (size_t k = 0; k < ngv; k++)
+        if (mode == 2 ? !rl_emit_g2(&o, &nb, &h, &t, gv[6 * k], gv[6 * k + 2], gv[6 * k + 1], gv + 6 * k + 3, 0) : !rl_emit_g9(&o, &nb, &h, &t, gv[6 * k], gv[6 * k + 2], gv[6 * k + 1], gv + 6 * k + 3, 0)) FAIL("out of memory");
     o.w[3] = nb;
     free(m.at); free(fa); free(fe); free(redir); free(gv);
     *out_nw = o.n; return o.w;

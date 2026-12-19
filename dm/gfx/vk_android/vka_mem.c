@@ -53,7 +53,7 @@ static void fb_placed(uintptr_t lo, uintptr_t hi);           // File-backed pool
 static void fb_gone(uintptr_t lo, uintptr_t hi, int back);   // a pool's range finalized (back 1: its pieces go back to anonymous memory) or released (0: dropped)
 static int rk_on(void); static void rk_start(void);          // Resident keeper (below, DM_MEM_KEEP)
 static int64_t rk_avail_mb(void);
-typedef struct { uintptr_t lo, hi; VkDeviceMemory mem; VkBuffer buf; VkDeviceAddress bda; int refs, fd_alias;
+typedef struct { uintptr_t lo, hi; VkDeviceMemory mem; VkBuffer buf; VkDeviceAddress bda; int refs, fd_alias, ident;   // ident: DM_VK_GIDENT, the range is shared anonymous memory imported in place (device address == lo)
     // A tail placed straight in the pending join's buffer. Only [lo, hi) is visible, at byte offset head.
     uint32_t head; int join_fd; void *join_map;
 } seg_t;
@@ -643,7 +643,80 @@ static int alias_tail_ok(const vka_fd_memory *ex, uint32_t head, size_t n) {
     munmap((void *)tail, n);
     return ok;
 }
+// DM_VK_GIDENT (identity guest memory). kgsl gives an in-place import of user pages (KGSL_MEMFLAGS_USE_CPU_MAP, the patched Turnip's VK_EXT_external_memory_host) the
+// GPU address of its CPU address inside its SVM window (0x10'0000'0000 to 0x40'0000'0000 on the Thor's 5.15 kernel; DM_GUEST_BASE=2000000000 puts the guest block there).
+// A segment placed this way has delta 0 in raw global memory's table, and segments end to end are one table entry (vka_mem_chunks), so a shader's kept entry and the
+// 2 MiB hints cover whole pools: the 13-step search runs once an invocation at most instead of at every pointer into another segment.
+// The pages must be a shared mapping: kgsl pins them, and a private page with a pin is copied at the next write after the dirty tracker's read-only cycle (the GPU would
+// keep the old page; measured, scratch svm/imp3.c). So the range's bytes move into fresh shared anonymous pages (one copy, mremap over the range inside the swap) and
+// those are imported. Nothing is given back at release: the pages stay where they are, only the import ends. 0 = not placed this way (the caller places it as usual)
+static int ident_window(uintptr_t lo, uintptr_t hi) { return V.gident && lo >= 0x1000000000ull && hi <= 0x4000000000ull; }
+static uint64_t g_id_n, g_id_bytes, g_id_fail;
+static int ident_import(seg_t *s, VkResult *res) {
+    VkDeviceSize n = s->hi - s->lo; VkResult r;
+    VkExternalMemoryBufferCreateInfo eb = {VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO, .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT};
+    VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .pNext = &eb, .size = n,
+        .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
+                 VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT |
+                 VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT};
+    s->buf = VK_NULL_HANDLE; s->mem = VK_NULL_HANDLE;
+    if ((r = vk.vkCreateBuffer(V.dev, &bi, NULL, &s->buf))) { *res = r; return 0; }
+    VkImportMemoryHostPointerInfoEXT im = {VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT, .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, .pHostPointer = (void *)s->lo};
+    VkMemoryAllocateFlagsInfo af = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, .pNext = &im, .flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT};
+    VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &af, .allocationSize = n, .memoryTypeIndex = V.guest_type};
+    if ((r = vk.vkAllocateMemory(V.dev, &ai, NULL, &s->mem)) || (r = vk.vkBindBufferMemory(V.dev, s->buf, s->mem, 0))) {
+        vk.vkDestroyBuffer(V.dev, s->buf, NULL); if (s->mem) vk.vkFreeMemory(V.dev, s->mem, NULL); *res = r; return 0;
+    }
+    VkBufferDeviceAddressInfo bai = {VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, .buffer = s->buf};
+    s->bda = vk.vkGetBufferDeviceAddress(V.dev, &bai);
+    if (s->bda != s->lo) { vk.vkDestroyBuffer(V.dev, s->buf, NULL); vk.vkFreeMemory(V.dev, s->mem, NULL); *res = VK_ERROR_INVALID_EXTERNAL_HANDLE; return 0; }
+    s->ident = 1; *res = VK_SUCCESS; return 1;
+}
+// DM_VK_RAWLOAD=2's zero page: 64 KiB of zeros at the window's start, imported in place for good: where a raw load of an address outside the guest block reads.
+// A fixed address, so the shaders that hold it are the same every run (the driver's pipeline cache keeps them). 0: not there
+uint64_t vka_mem_ident_zero(void) {
+    const uintptr_t z = 0x1000000000ull; seg_t s = {z, z + 65536}; VkResult r = VK_SUCCESS;
+    if (!V.gident || !V.bda || V.guest_type == UINT32_MAX) return 0;
+    long q = syscall(__NR_mmap, z, (size_t)65536, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS | 0x100000 /* MAP_FIXED_NOREPLACE */, -1, 0);
+    if (q != (long)z) { if (q != -1) syscall(__NR_munmap, q, (size_t)65536); VRED("identity guest memory: the zero page at %#lx is taken", (unsigned long)z); return 0; }
+    if (!ident_import(&s, &r)) { syscall(__NR_munmap, z, (size_t)65536); VRED("identity guest memory: the zero page's import failed (%d)", r); return 0; }
+    syscall(__NR_mprotect, z, (size_t)65536, PROT_READ);
+    return z;
+}
+static int place_ident(uintptr_t lo, uintptr_t hi) {
+    size_t n = hi - lo; seg_t s = {lo, hi, .refs = 1}; VkResult r = VK_SUCCESS; uint64_t t0 = mono_ns();
+    if (!V.bda || V.guest_type == UINT32_MAX || ((lo | hi) & 4095)) return 0;
+    long tl = syscall(__NR_mmap, 0, n, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (tl == -1) return 0;
+    uint8_t *t = (uint8_t *)tl;
+    prot_warm(lo, hi);
+    nvn_dirty_hold((const void *)lo, n);
+    prun pr[MAXRUN]; int npr = prot_runs(lo, hi, pr, MAXRUN), exact = prot_known(pr, &npr, lo, hi);
+    swap_begin(lo, hi);
+    prot_readonly(pr, npr);   // writers wait in the fault hook from here
+    copy_readable(t, lo, pr, npr);
+    long q = syscall(__NR_mremap, t, n, n, MREMAP_MAYMOVE | MREMAP_FIXED, lo);   // the shared pages over the range, read-write (the import needs every page writable)
+    int moved = q == (long)lo, ok = 0;
+    if (moved) { plat_mem_name_guest((void *)lo, n); ok = ident_import(&s, &r); }
+    else { g_sw_fail = 1; syscall(__NR_munmap, t, n); for (int i = 0; i < npr; i++) if (pr[i].prot >= 0) sw_mprotect(pr[i].lo, pr[i].hi - pr[i].lo, pr[i].prot); }
+    if (moved) prot_apply(pr, npr);   // the protections the range had
+    swap_end_ok(moved && exact);
+    swap_end();
+    nvn_dirty_unhold();
+    if (moved) fb_placed(lo, hi);
+    if (!ok) { if (g_id_fail++ < 8) VRED("identity guest memory %#lx+%#zx: %s (%d): placed as usual", (unsigned long)lo, n, moved ? "the in-place import failed" : "the shared pages could not be moved in", r); return 0; }
+    if (!lock_whole()) pthread_rwlock_wrlock(&g_rw);
+    sg_insert(&s);
+    g_placed_bytes += n; if (g_placed_bytes > g_placed_peak) g_placed_peak = g_placed_bytes; t_place_bytes += n;
+    if (!lock_whole()) pthread_rwlock_unlock(&g_rw);
+    g_id_n++; g_id_bytes += n;
+    if (g_id_n <= 4 || !(g_id_n & 255)) VLOG("identity guest memory: %llu segments imported in place (%.0f MiB in all; this one %#lx+%#zx in %.1f ms, device address %#llx)", (unsigned long long)g_id_n, g_id_bytes / 1048576.0, (unsigned long)lo, n, (mono_ns() - t0) / 1e6, (unsigned long long)s.bda);
+    vka_mem_grew(n);
+    return 1;
+}
 static int place(uintptr_t lo, uintptr_t hi, VkDeviceSize *grow, uint32_t head) {
+    if (!head && ident_window(lo, hi) && place_ident(lo, hi)) return 1;
+    if (V.gident) VRED("identity guest memory: %#llx +%#llx placed as usual (head %u): a raw load at its own address (DM_VK_RAWLOAD=2) would miss it", (unsigned long long)lo, (unsigned long long)(hi - lo), head);
     VkDeviceSize n = hi - lo; seg_t s = {lo, hi, .refs = 1}; VkResult r; uint64_t p0 = mono_ns(), p1, p2, p3, p4, p5;
     vka_fd_memory exported = {.fd = -1};
     if (V.fd_alias) {
@@ -793,6 +866,7 @@ static void seg_free(const seg_t *s, int waited, uint64_t fence) {
 }
 static void unplace_after(const seg_t *sp, uint64_t fence, int waited, int worker) {
     seg_t s = *sp; size_t n = s.hi - s.lo;
+    if (s.ident) { seg_free(&s, waited, fence); return; }   // DM_VK_GIDENT: the pages are the range's own (shared anonymous): only the import ends
     // A new lazy pool can start tracking this range after the finalizer returns.
     // Keep its protections stable until the swap ends, as in give_restore.
     if (worker) prot_warm(s.lo, s.hi);
@@ -1362,8 +1436,13 @@ uint64_t vka_mem_sink(void) {
 // The placed segments in address order (raw global memory's table, vka_draw.c gmem_map): at most max, the count returned
 int vka_mem_chunks(uint64_t *lo, uint64_t *hi, uint64_t *bda, int max) {
     pthread_rwlock_rdlock(&g_rw);
-    int n = 0; for (int i = 0; i < g_nsg && n < max; i++) if (g_sg[i].bda) { lo[n] = g_sg[i].lo; hi[n] = g_sg[i].hi; bda[n] = g_sg[i].bda; n++; }
-    if (n == max && n < g_nsg) VRED_ONCE("more than %d placed segments: raw global memory sees the first %d", max, max);
+    int n = 0, full = 0;
+    for (int i = 0; i < g_nsg; i++) if (g_sg[i].bda) {
+        if (n && V.gident && hi[n - 1] == g_sg[i].lo && bda[n - 1] - lo[n - 1] == g_sg[i].bda - g_sg[i].lo) { hi[n - 1] = g_sg[i].hi; continue; }   // end to end with one delta: one entry
+        if (n == max) { full = 1; break; }
+        lo[n] = g_sg[i].lo; hi[n] = g_sg[i].hi; bda[n] = g_sg[i].bda; n++;
+    }
+    if (full) VRED_ONCE("more than %d placed segments: raw global memory sees the first %d", max, max);
     pthread_rwlock_unlock(&g_rw);
     return n;
 }
@@ -1648,7 +1727,32 @@ void mtl_pool_del(const void *mem) {
 // Joining parts (see above). Segments k0..k1 (end to end) into one: a new allocation of the guest type mapped placed over their range with
 // their bytes. Caller holds g_pl, on the replay thread at a submission's start with the queue idle (vka_mem_join_due). 1 = joined, 0 = not (the parts as they were)
 static void join_finish(seg_t *sp, seg_t *old, int cnt);
+// DM_VK_GIDENT: identity segments end to end become one import of their whole range: the parts' imports end first (kgsl refuses an import over a range it holds),
+// then the union is imported; if that fails the parts are imported again as they were. No bytes move. Caller as join
+static int join_ident(int k0, int k1) {
+    uintptr_t lo = g_sg[k0].lo, hi = g_sg[k1].hi; int cnt = k1 - k0 + 1; VkResult r = VK_SUCCESS;
+    seg_t *old = malloc((size_t)cnt * sizeof *old); if (!old) return 0;
+    memcpy(old, &g_sg[k0], (size_t)cnt * sizeof *old);
+    pthread_rwlock_wrlock(&g_rw);
+    atomic_fetch_add(&g_sg_gen, 1);
+    memmove(&g_sg[k0], &g_sg[k1 + 1], (size_t)(g_nsg - k1 - 1) * sizeof *g_sg); g_nsg -= cnt;
+    pthread_rwlock_unlock(&g_rw);
+    atomic_fetch_add(&vka_seg_gen, 1);
+    for (int i = 0; i < cnt; i++) { vk.vkDestroyBuffer(V.dev, old[i].buf, NULL); vk.vkFreeMemory(V.dev, old[i].mem, NULL); }
+    seg_t s = {lo, hi, .refs = 1}; int ok = 0;
+    for (int t = 0; t < 20 && !ok; t++) { if (t) usleep(500); ok = ident_import(&s, &r); }
+    if (ok) { join_finish(&s, old, cnt); return 1; }
+    VRED("joining identity guest memory %#lx+%#zx: the import of the whole range failed (%d): its %d parts stay apart", (unsigned long)lo, (size_t)(hi - lo), r, cnt);
+    for (int i = 0; i < cnt; i++) {
+        seg_t p = {old[i].lo, old[i].hi, .refs = old[i].refs}; int pk = 0;
+        for (int t = 0; t < 20 && !pk; t++) { if (t) usleep(500); pk = ident_import(&p, &r); }
+        if (!pk) die("joining identity guest memory: part %#lx+%#zx could not be imported again (%d)", (unsigned long)p.lo, (size_t)(p.hi - p.lo), r);
+        pthread_rwlock_wrlock(&g_rw); sg_insert(&p); pthread_rwlock_unlock(&g_rw);
+    }
+    free(old); return 0;
+}
 static int join(int k0, int k1) {
+    { int ni = 0; for (int k = k0; k <= k1; k++) ni += g_sg[k].ident; if (ni == k1 - k0 + 1) return join_ident(k0, k1); if (ni) return 0; }
     uintptr_t lo = g_sg[k0].lo, hi = g_sg[k1].hi; size_t n = hi - lo; int cnt = k1 - k0 + 1;
     seg_t s = {lo, hi, .refs = 1}; VkMemoryRequirements mr; VkResult r; void *p = NULL;
     if (!(s.buf = seg_buffer(n))) return 0;
@@ -1986,7 +2090,7 @@ static int compact(uintptr_t lo, uintptr_t hi) {
     int k = sg_find(lo); if (k < 0 || g_sg[k].lo != lo || g_sg[k].hi != hi) return 0;   // given back (or placed again) since the scan
     // An exported alias (vka_fd_alias.h) is the host's own mmap of the memory's fd, and the driver's map of it lives elsewhere: unmap_placed would take that map
     // down and a placed map is not what the alias is (on a driver without placed maps it lands elsewhere and the host stops). The maps thread never picks one
-    if (g_sg[k].fd_alias) return 0;
+    if (g_sg[k].fd_alias || g_sg[k].ident) return 0;   // (identity segments: the host's own mapping too)
     VkDeviceMemory mem = g_sg[k].mem; size_t n = hi - lo;
     nvn_dirty_hold((const void *)lo, n);   // (as place: no protection of the tracker's in the range until the swap ends)
     prun pr[MAXRUN]; int npr = prot_runs(lo, hi, pr, MAXRUN), exact = prot_known(pr, &npr, lo, hi);

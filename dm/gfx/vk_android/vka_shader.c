@@ -5,6 +5,7 @@
 // instead (the newest): what the replay reads of it is the same; the new library is taken from the next start. Modules are made at a program's first draw (the submit
 // thread), not at nvnProgramSetShaders
 #if defined(__ANDROID__)
+#include <pthread.h>
 #include "vka.h"
 #include "vka_memu_spv.h"
 #include "../nvn/nvn_mtl.h"
@@ -406,8 +407,20 @@ static VkResult VKAPI_CALL csm_pfb_(VkDevice d, const VkShaderModuleCreateInfo *
 // picture (every raw load reads the table's sink, no lookup: the bound of what a cheaper lookup can give). Restart only: modules are made once. It sits in front of the
 // pool reads' rewrite, which then takes the patched module. A patched module is a new pipeline to the driver, so every pipeline of those shaders compiles again
 static _Atomic uint64_t g_rl_mods, g_rl_calls, g_rl_refused;
+static pthread_once_t g_rl_once = PTHREAD_ONCE_INIT; static int g_rl_mode;
+static void rl_mode_init(void) {
+    int md = VKA_ENV("DM_VK_RAWLOAD", 0);
+    if (md == 2) {   // direct loads need every pool segment at its own address (DM_VK_GIDENT active) and the zero page: else mode 1
+        const char *e = getenv("DM_GUEST_BASE"); uint64_t gb = e ? strtoull(e, NULL, 16) : 0, z = 0;
+        if (V.gident && gb >= 0x1100000000ull && gb + (8ull << 32) <= 0x4000000000ull && !(gb & 0xffffffffull) && (z = vka_mem_ident_zero())) {
+            vka_spv_rawload_window((uint32_t)(gb >> 32), 8, (uint32_t)(z >> 32));
+            VLOG("DM_VK_RAWLOAD=2: raw global memory loads at their own address inside %#llx +32 GiB (identity guest memory), any other address reads the zero page at %#llx", (unsigned long long)gb, (unsigned long long)z);
+        } else { VRED("DM_VK_RAWLOAD=2 needs identity guest memory (DM_VK_GIDENT=1 active, DM_GUEST_BASE a multiple of 4 GiB in the window, the zero page imported): raw loads as with 1"); md = 1; }
+    }
+    g_rl_mode = md;
+}
 static VkResult VKAPI_CALL csm_rl(VkDevice d, const VkShaderModuleCreateInfo *ci, const VkAllocationCallbacks *a, VkShaderModule *m) {
-    int mode = VKA_ENV("DM_VK_RAWLOAD", 0);
+    pthread_once(&g_rl_once, rl_mode_init); int mode = g_rl_mode;
     if (!mode || !ci || !ci->pCode || ci->codeSize < 20) return csm_pfb_(d, ci, a, m);
     size_t on = 0; int calls = 0; char err[200] = "";
     uint32_t *o = vka_spv_rawload(ci->pCode, ci->codeSize / 4, mode, &on, &calls, err, sizeof err);
@@ -422,7 +435,7 @@ static VkResult VKAPI_CALL csm_rl(VkDevice d, const VkShaderModuleCreateInfo *ci
     uint64_t nm = atomic_fetch_add(&g_rl_mods, 1) + 1, nc = atomic_fetch_add(&g_rl_calls, (uint64_t)calls) + (uint64_t)calls;
     if (nm == 1 || !(nm & (nm - 1)))
         VLOG("raw loads: %llu modules' wide helper calls (%llu calls) %s (DM_VK_RAWLOAD=%d)", (unsigned long long)nm, (unsigned long long)nc,
-             mode == 9 ? "read the sink (diagnostic, wrong picture)" : "read through the entry kept last", mode);
+             mode == 9 ? "read the sink (diagnostic, wrong picture)" : mode == 2 ? "load at the address itself (identity guest memory)" : "read through the entry kept last", mode);
     return r;
 }
 // ---------- Float adds to one memory word (DM_VK_FADD_REDUCE, vka_spv_fadd_reduce): a compute module's lanes add their values up first, one of them adds the sum ----------
