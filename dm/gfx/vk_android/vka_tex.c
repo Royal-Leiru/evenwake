@@ -161,7 +161,10 @@ void vka_barrier_at(VkCommandBuffer cb, const char *file, int line) {
     vka_n_bar++;
     { extern uint64_t vka_disp_cleared; VkCommandBuffer p = cb; if (cb && atomic_compare_exchange_strong(&vka_disp_pend, &p, VK_NULL_HANDLE)) vka_disp_cleared++; }   // this barrier also orders the dispatches before it (vka_disp_settle)
     VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT, .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT};
-    vk.vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+    // DM_VK_XP_NOBAR (live; an experiment that may break the picture): the barrier itself is left out by where it comes from: 1 a render pass's end, 2 the dispatch path,
+    // 4 mesh emulation, 8 any other place. The bound of what the wait for idle each one costs on Turnip
+    int xb = VKA_ENV("DM_VK_XP_NOBAR", 0), xc = !xb || !file ? 0 : strstr(file, "vka_memu") ? 4 : !strstr(file, "vka_draw.c") ? 8 : line < 700 ? 1 : line >= 3960 && line <= 4360 ? 2 : 8;
+    if (!(xb & xc)) vk.vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
     if (vka_gp_active) vka_gp_mark(cb, file, line);
     vka_xp_ts(cb, 8);
 }
