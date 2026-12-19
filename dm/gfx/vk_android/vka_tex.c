@@ -4918,6 +4918,11 @@ static samp_ent *sampler_entry(const samp_par *p, int expanded) {
     }
     int mip = p->minf >= NVN_MIN_FILTER_NEAREST_MIPMAP_NEAREST;
     float aniso = p->aniso > 1 ? (p->aniso < V.props.limits.maxSamplerAnisotropy ? p->aniso : V.props.limits.maxSamplerAnisotropy) : 1;
+    // DM_VK_ANISO_MAX=<n> (restart; 0 = as the game asks): the samplers' anisotropy capped at n. A picture trade (textures at grazing angles get softer), measured only
+    { int cap = VKA_ENV("DM_VK_ANISO_MAX", 0); static _Atomic uint32_t seen;
+      uint32_t bit = 1u << ((int)p->aniso > 31 ? 31 : (int)p->aniso < 0 ? 0 : (int)p->aniso);
+      if (!(atomic_fetch_or(&seen, bit) & bit)) VLOG("samplers: the game asks for anisotropy %g%s", (double)p->aniso, cap > 0 && aniso > cap ? " (capped, DM_VK_ANISO_MAX)" : "");
+      if (cap > 0 && aniso > cap) aniso = (float)cap; }
     float bias = p->lod_bias, bl = V.props.limits.maxSamplerLodBias; if (bias > bl) bias = bl; if (bias < -bl) bias = -bl;
     int white = p->border[0] > 0.5f && p->border[3] > 0.5f, opaque = p->border[3] > 0.5f;
     VkSamplerCreateInfo ci = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,

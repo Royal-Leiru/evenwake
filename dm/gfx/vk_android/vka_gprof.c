@@ -19,7 +19,7 @@
 enum { NQ = 8192, DESC = 96 };   // NQ: room for DM_VK_GPUPROF_SPLIT=1 over a frame of ~4,000 draws
 enum { NK = 4 };
 typedef struct { char k; uint64_t key, pkey; uint32_t n; uint64_t work; const volatile uint32_t *cnt; } gp_key;   // k: 'v' vertex draw, 'm' mesh draw, 'c' dispatch; cnt: its work, read at the report
-typedef struct { uint32_t nv, nm, nc, nk; gp_key key[NK]; } gp_what;
+typedef struct { uint32_t nv, nm, nc, nk; gp_key key[NK]; uint32_t sw; uint64_t last, seen[16]; } gp_what;   // sw: draws whose shader pair differs from the draw before; seen: a 1024-bit set of the pairs (their count, a little low when two share a bit)
 typedef struct { const char *file; int line; int kind; uint64_t draws, passes, ops; char desc[DESC]; gp_what w; } gp_mark;   // kind: 0 barrier, 1 submission start, 2 part start, 3 commit
 static gp_mark g_m[NQ]; static int g_n;
 static VkQueryPool g_qp; static int g_ok = -1; static double g_tick_ns;
@@ -35,6 +35,7 @@ static gp_what g_w;                     // what the open step recorded so far
 void vka_gp_note(char k, uint64_t key, uint64_t pkey, uint64_t work) {
     if (!vka_gp_active) return;
     if (k == 'm') g_w.nm++; else if (k == 'c') g_w.nc++; else g_w.nv++;
+    if (k == 'v') { uint64_t hh = (key ^ (pkey * 0x9e3779b97f4a7c15ull)) * 0xff51afd7ed558ccdull; hh ^= hh >> 33; if (hh != g_w.last || g_w.nv == 1) g_w.sw++; g_w.last = hh; g_w.seen[hh >> 6 & 15] |= 1ull << (hh & 63); }
     uint32_t i = 0; while (i < g_w.nk && !(g_w.key[i].k == k && g_w.key[i].key == key && g_w.key[i].pkey == pkey)) i++;
     if (i == g_w.nk) { if (g_w.nk == NK) return; g_w.key[g_w.nk++] = (gp_key){k, key, pkey, 0, 0}; }
     g_w.key[i].n++; g_w.key[i].work += work;
@@ -48,6 +49,7 @@ void vka_gp_note_wg(uint64_t key, const volatile uint32_t *cnt) {
 }
 static void what_str(const gp_what *w, char *o, size_t on) {
     size_t n = (size_t)snprintf(o, on, "; %uv %um %uc", w->nv, w->nm, w->nc);
+    if (w->nv > 1 && n < on) { int d = 0; for (int i = 0; i < 16; i++) d += __builtin_popcountll(w->seen[i]); n += (size_t)snprintf(o + n, on - n, " (%u program changes, ~%d programs)", w->sw, d); }
     gp_key k[NK]; memcpy(k, w->key, sizeof k);
     for (uint32_t a = 0; a < w->nk; a++) for (uint32_t b = a + 1; b < w->nk; b++) if (k[b].n > k[a].n) { gp_key t = k[a]; k[a] = k[b]; k[b] = t; }
     for (uint32_t a = 0; a < w->nk && a < 2 && n < on; a++)

@@ -545,6 +545,7 @@
     X(DM_VK_WORKER_FRAMES,       VKS_AT_USE, restart, sync, "", 0, "=<n>: the replay worker may be at most n presents behind the game") \
     X(DM_VK_XP_DISCARD,          0, live, perf, "", 0, "1: to 7 (Android, live, 0 = off) an experiment with a wrong picture: rasterizer discard for the draws of one...") \
     X(DM_VK_XP_DISCARD_W,        0, live, perf, "", 0, "=<px>: DM_VK_XP_DISCARD only in passes whose target is that many pixels wide") \
+    X(DM_VK_ANISO_MAX,           0, restart, perf, "", 0, "=<n>: the game's samplers' anisotropy capped at n (0: as the game asks); a picture trade") \
     X(DM_VK_XP_NOBAR,            0, live, perf, "", 0, "=<mask>: an experiment that may break the picture: the full barriers left out by origin (1 pass ends, 2 dispatches, 4 mesh emulation, 8 others)") \
     X(DM_VK_XP_SCISSOR,          0, live, perf, "", 0, "=<px>: an experiment with a wrong picture: every draw's scissor is cut to px x px pixels, to split a pass's...") \
     X(DM_VK_XP_TS,               0, live, perf, "", 0, "=<mask>: an experiment: a bottom-of-pipe timestamp (on Turnip a wait for idle) after a pass end's barrier...") \
