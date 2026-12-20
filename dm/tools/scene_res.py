@@ -280,10 +280,11 @@ class Palette:
 
     def rewrite(self, scale, mode):
         """→ (the new compressed pack, the new scales). Checks the new frame: the same size and flags, decompresses to the original but for the rewritten words"""
-        if mode not in MODES: raise Error(f'mode {mode}: {" or ".join(MODES)}')
+        if mode not in MODES + ('levels',): raise Error(f'mode {mode}: {" or ".join(MODES)}')
         new = bytearray(self.sarc); out = []
-        for at, v in self.words:
-            w = f32(scale) if mode == 'fixed' or v < f32(scale) else v
+        for k, (at, v) in enumerate(self.words):
+            if mode == 'levels': w = f32(scale[min(k, len(scale) - 1)])   # a ladder of its own, level by level; the last scale fills the rest
+            else: w = f32(scale) if mode == 'fixed' or v < f32(scale) else v
             struct.pack_into('<f', new, self.start + at, w); out.append(w)
         z = self.z; P = z.CompressionParameter
         opts = {P.compression_level: LEVEL, P.content_size_flag: int(self.head['content_size'] is not None), P.checksum_flag: self.head['checksum'],
@@ -343,9 +344,9 @@ def make(root, out, g, chosen=None, z=None):
         packed, scales = guarded(f'{p.path} ({name})', p.rewrite, scale, mode)
         write_atomic(out / name / p.path, packed)
         made.append((name, scale, mode, label, scales))
-        print(f'  {name}: {mode} {scale:g} → {",".join(f"{v:.6g}" for v in scales)} ({len(packed)} bytes, the original {len(p.raw)})', flush=True)
+        print(f'  {name}: {mode} {scale[0] if mode == "levels" else scale:g} → {",".join(f"{v:.6g}" for v in scales)} ({len(packed)} bytes, the original {len(p.raw)})', flush=True)
     rows = [f'source\t{p.path}\t{p.member}\t{len(p.raw)}\t{hashlib.sha256(p.raw).hexdigest()}\n', f'original\t{",".join(f"{v:.6g}" for v in p.scales())}\n']
-    rows += [f'preset\t{n}\t{s:g}\t{m}\t{",".join(f"{v:.6g}" for v in sc)}\t{lb}\n' for n, s, m, lb, sc in made]
+    rows += [f'preset\t{n}\t{s[0] if m == "levels" else s:g}\t{m}\t{",".join(f"{v:.6g}" for v in sc)}\t{lb}\n' for n, s, m, lb, sc in made]
     write_atomic(out / MANIFEST, ''.join(rows).encode())
     return made
 
@@ -360,6 +361,7 @@ def main():
     ap.add_argument('--scale', type=float, help='one overlay of this scale instead of the profile\'s presets')
     ap.add_argument('--mode', choices=MODES, default='fixed', help='with --scale: fixed (every level) or floor (levels below it raised to it)')
     ap.add_argument('--name', default='custom', help='with --scale: the overlay\'s folder name')
+    ap.add_argument('--levels', help='one overlay with these scales level by level, highest first (a,b,c: the last fills the rest), for the game\'s own controller to step through')
     a = ap.parse_args()
     import game
     try:
@@ -381,6 +383,10 @@ def main():
         if not a.out: raise Error('no output folder (or --show)')
         if a.scale is not None and not 0.05 <= a.scale <= 1.0: raise Error(f'--scale {a.scale}: outside 0.05..1')
         chosen = [(a.name, a.scale, a.mode, a.name)] if a.scale is not None else None
+        if a.levels:
+            lv = tuple(float(x) for x in a.levels.split(','))
+            if not all(0.05 <= x <= 1.0 for x in lv) or any(y > x for x, y in zip(lv, lv[1:])): raise Error(f'--levels {a.levels}: scales of 0.05..1, highest first')
+            chosen = [(a.name, lv, 'levels', a.name)]
         made = make(a.romfs, a.out, g, chosen)
         print(f'done: {len(made)} overlays in {a.out}')
     except (Error, OSError, nup.Error) as e: sys.exit(f'[RED] {e}')
