@@ -531,7 +531,9 @@ static void post_run(void *ops_, int n) {   // the completion thread, in submiss
             continue;
         }
         if (ops[i].kind == 2 && ops[i].v) {   // a segment timestamp: the completion time less the GPU time from this report to the last
-            uint64_t back = (uint64_t)((double)(tmax - gq[q++]) * g_sq_ns); uint64_t tk = nvn_timestamp_from_ns(g > back ? g - back : 0), tt = ops[i].type;
+            // DM_VK_TS_GAIN=<percent> (live, default 100): the GPU time between two reports as the game reads it, scaled. A game whose dynamic resolution compares that span
+            // with its frame budget (Ocarina of Time) lowers its scene earlier above 100 and later below; only what the game reads changes, no host timing
+            uint64_t back = (uint64_t)((double)(tmax - gq[q++]) * g_sq_ns * (double)VKA_ENVF("DM_VK_TS_GAIN", 100) / 100.0); uint64_t tk = nvn_timestamp_from_ns(g > back ? g - back : 0), tt = ops[i].type;
             uint64_t rec[2] = {DM_GAME_RENDER_COND ? 0 : tk, tk}; (void)tt;
             memcpy((void *)(uintptr_t)ops[i].addr, rec, sizeof rec); continue;
         }

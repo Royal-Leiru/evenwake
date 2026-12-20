@@ -456,6 +456,7 @@
     X(DM_VK_SB_PEEK_FROM,        0, live, draw, "", 0, "=<frame>: with DM_VK_SB_PEEK, logs only from that frame on, so the lines are not spent on the first frames...") \
     X(DM_VK_SB_PEEK_LINES,       200, live, draw, "", 0, "=<n>: with DM_VK_SB_PEEK, the most lines logged in a run (default 200); only logged lines count, so raising...") \
     X(DM_VK_SB_WATCH,            0, live, draw, "", 0, "1: with DM_VK_SB_PEEK, watches the storage buffers the peeked shaders may write and logs once each other...") \
+    X(DM_VK_SCENE_LOG,           0, live, perf, "", 0, "1: with the SGSR 1 upscaler, logs each change of the 3D scene's size (scene log lines): the size left, its frames and their mean interval") \
     X(DM_VK_SCRATCH_KEEP_MS,     2000.0, live, mem, "", 0, "=<ms>: idle staging blocks are kept up to the peak in use over that span (at least 64 MiB); 0: only the 64 MiB, as through 1.0.8") \
     X(DM_VK_SCRATCH_IDLE_MB,       -1, live, mem, "", 0, "=<MiB>: cap retired staging blocks under memory pressure with RAM saver Strong. Ready blocks are separate. -1 keeps the usual limit") \
     X(DM_VK_SCRATCH_READY,       2, live, mem, "", 0, "=<n>: 16 MiB staging blocks a helper (vk-stage) makes and maps ahead, taken when no idle block fits; 0: none") \
@@ -519,6 +520,7 @@
     X(DM_VK_TL_HOST,             VKS_AT_USE, restart, dev, "", 0, "1 / 0: submissions get fences and the host signals their timeline values instead of the GPU (on for drivers...") \
     X(DM_VK_TL_POLL,             0, live, sync, "", 0, "1: the host's waits for the replay timeline (completion thread, present) read the counter every 0.25 ms...") \
     X(DM_VK_TSCAL,               0, live, sync, "16", 0, "=<n>: for the next n submissions, one gpu clock: line with the host's times beside the GPU's own (vka_exec.c...") \
+    X(DM_VK_TS_GAIN,           100, live, sync, "", 0, "=<percent>: scales the GPU time between two timestamp reports as the game reads it (its dynamic resolution lowers the scene earlier above 100)") \
     X(DM_VK_TS_LOG,              0, restart, sync, "", 0, "=<n>: logs the first n submissions that carry timestamp reports (ts log lines): the completion time, how many...") \
     X(DM_VK_TS_TICK,             1, live, sync, "", 0, "0: keeps the driver's timestampPeriod. By default the five-window estimate in vka_tstick.h replaces the...") \
     X(DM_VK_TU_UBWC_HINT,        1, restart, dev, "", 0, "0: Turnip on an Adreno 740 does not get FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=<1|0> from the system...") \

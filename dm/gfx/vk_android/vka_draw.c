@@ -4074,6 +4074,12 @@ static int ndsr_sgsr(int tin, int tout, vka_img *a, vka_img *b, VkFormat fb, int
     vka_barrier(g_cb);
     nf_pass(*pp, va, la, vb, lb, pc, b->w, b->h);
     vka_barrier(g_cb);
+    // DM_VK_SCENE_LOG=1 (live): a line at each change of the scene's size (a game's dynamic resolution at work): the size left, how many frames it lasted and their mean
+    // interval, so a log tells how often and how far the scene dropped
+    if (VKA_ENV("DM_VK_SCENE_LOG", 0)) { extern uint64_t now_ns(void); static uint32_t sw_, sh_, n_; static uint64_t t0_; uint64_t t = now_ns();
+        if (a->w != sw_ || a->h != sh_) { if (n_) VLOG("scene log: %ux%u for %u frames, %.1f ms a frame, then %ux%u at %.0f ms", sw_, sh_, n_, (double)(t - t0_) / 1e6 / n_, a->w, a->h, (double)(t % 1000000000000ull) / 1e6);
+                                          sw_ = a->w; sh_ = a->h; n_ = 0; t0_ = t; }
+        n_++; }
     uint32_t log_key = (uint32_t)((store * 2 + sq) * 5 + unorm_mode);
     static uint32_t lw, lh, lo, lk; if (a->w != lw || a->h != lh || b->w != lo || log_key != lk) {   // logged again at every size or mode change
         lw = a->w; lh = a->h; lo = b->w; lk = log_key;
