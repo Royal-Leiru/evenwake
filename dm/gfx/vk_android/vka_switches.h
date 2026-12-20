@@ -169,6 +169,7 @@
     X(DM_VK_GPL_GIVEUP,          3, live, pso, "", 0, "=<n>: graphics pipeline libraries are turned off for the run after n refused pre-rasterization libraries...") \
     X(DM_VK_GPL_PROBE,           0, live, pso, "", 0, "1: the first refused pre-rasterization library runs a probe that makes it again with one thing changed at a...") \
     X(DM_VK_GPUPROF,             0, live, perf, "", 0, "=<n>: times one frame in n step by step with GPU timestamps between the full barriers: gpu prof: lines with...") \
+    X(DM_VK_GPUPROF_CS,          0, live, perf, "", 0, "1: with DM_VK_GPUPROF, makes each compute dispatch of the timed frame a step of its own (a full barrier before it)") \
     X(DM_VK_GPUPROF_LIST,        0, live, perf, "", 0, "1: with DM_VK_GPUPROF, logs every step of the timed frame in order (source line, draws, ops, pass)") \
     X(DM_VK_GPUPROF_MESH,        0, live, perf, "", 0, "1: with DM_VK_GPUPROF, makes each task and mesh dispatch of the mesh draws through compute a step of its own...") \
     X(DM_VK_GPUPROF_SPLIT,       0, live, perf, "", 0, "=<n>: with DM_VK_GPUPROF, ends each render pass of the timed frame after every n draws and opens it again...") \
