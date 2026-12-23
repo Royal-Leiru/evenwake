@@ -9,7 +9,7 @@ from unittest.mock import patch
 from xml.sax.saxutils import escape
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-from bench_android import benchmark_env, flush_cache, registered_game, report
+from bench_android import CACHE, DRAINED, LOG_GROUPS, benchmark_env, flush_cache, registered_game, report, used_save
 
 TIMING = """frame	name	value
 1	@t_s	5.000
@@ -159,6 +159,29 @@ class BenchAndroid(unittest.TestCase):
             self.assertEqual(repeated["repeated_timing_frames"], 1)
             self.assertIsNone(repeated["metrics"])
             self.assertIsNone(repeated["presentation"]["presented_fps"])
+
+    def test_save_line_is_found_with_and_without_the_launch_group(self):
+        save = "/storage/emulated/0/Android/data/dev.test/files/bench/1/cold/save"
+        always = f"[nxlaunch] test app: DM_SAVE from env-0400486024DEC000.txt: {save}"
+        grouped = f"[nxlaunch] env DM_SAVE={save}"
+        other = "[nxlaunch] env DM_SAVE=/storage/emulated/0/Android/data/dev.test/files/saves/0400486024DEC000"
+        self.assertTrue(used_save([always], save))
+        self.assertTrue(used_save([grouped, always], save))
+        self.assertTrue(used_save([always.replace("/storage/emulated/0", "/sdcard")], save))
+        self.assertFalse(used_save([], save))
+        self.assertFalse(used_save([other], save))
+        self.assertFalse(used_save([always, other], save))
+
+    def test_evidence_lines_belong_to_the_groups_a_run_turns_on(self):
+        root = Path(__file__).resolve().parents[3]
+        groups = LOG_GROUPS.split(",")
+        for name, text in (("dm/gfx/nvn/hle_nvn.c", DRAINED), ("dm/gfx/vk_android/vka_pso.c", "pipeline cache %s: %zu bytes read"),
+                           ("dm/gfx/vk_android/vka_dev.c", '"driver: ')):
+            source = (root / name).read_text(encoding="utf-8")
+            before = source[:source.index(text)]
+            self.assertIn(before[before.rindex("LOGQ(") + 5:].split(",")[0], groups, name)
+        self.assertIn("launch", groups)
+        self.assertTrue(CACHE.search("[vk] pipeline cache /bench/vk_pipelines.bin: 0 bytes read (its stamp lists 0 shaders, 0 stale)"))
 
     def test_temporary_environment_restores_original_after_failure(self):
         class LocalShell:

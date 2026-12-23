@@ -27,6 +27,9 @@ CACHE = re.compile(r"\[vk\] pipeline cache (.+?): (\d+) bytes read")
 RECIPES = re.compile(r"\[vk\] prewarm list (.+?): \d+ pipeline keys \((\d+) of earlier runs on this device, (\d+) more")
 PNG = b"\x89PNG\r\n\x1a\n"
 DRAINED = "[nvn] graphics suspended: in-flight GPU work drained"
+# Android starts with every log group off. The save, driver, cache and drain lines this tool reads are in these groups.
+LOG_GROUPS = "launch,dev,pso,nvn"
+SAVE = re.compile(r"\[nxlaunch\] (?:env DM_SAVE=|test app: DM_SAVE from env-\w+\.txt: )(.+)")
 
 
 def timing(rows, start, end):
@@ -176,6 +179,12 @@ def device_path(path):
                   "/storage/emulated/0", posixpath.normpath(path))
 
 
+def used_save(lines, save):
+    # The test app names the folder it took in both lines; the first needs the launch group. Every one must be this run's.
+    named = [device_path(match[1].strip()) for line in lines if (match := SAVE.search(line))]
+    return bool(named) and all(path == device_path(save) for path in named)
+
+
 def registered_game(games_xml, title, requested):
     text = ET.fromstring(games_xml).findtext("./string[@name='list']", "[]")
     games = json.loads(text)
@@ -239,6 +248,7 @@ def run_once(adb, a, game, files, root, side, route, out):
     cache = f"{root}/vk_pipelines.bin"
     tsv = f"{remote}/frames.tsv"
     env = {
+        "DM_LOG": LOG_GROUPS,
         "DM_SAVE": save,
         "DM_SAVE_SYNC": "0",
         "DM_VK_PCACHE": cache,
@@ -342,10 +352,7 @@ def run_once(adb, a, game, files, root, side, route, out):
     row["cache_flush"] = flush
     row["cache_verified"] = bool(reads and ((reads[0] > 0) == (side == "warm")))
     save_lines = log_file.read_text(errors="replace").splitlines() if log_file else []
-    row["save_verified"] = any(
-        device_path(line.split("DM_SAVE=", 1)[1].strip()) == device_path(save)
-        for line in save_lines if "[nxlaunch] env DM_SAVE=" in line
-    )
+    row["save_verified"] = used_save(save_lines, save)
     row["completed"] = row["run_status"] == "window_elapsed" and row["metrics"] is not None and row["save_verified"]
     print(f"{side}: {row['run_status']}, full timing window {row['metrics'] is not None}, "
           f"isolated save {row['save_verified']}, cache verified {row['cache_verified']}, cache flush {flush}", flush=True)
