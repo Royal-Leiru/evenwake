@@ -11,6 +11,7 @@
 #include "../../gfx/vk_android/vka_memu_record.h"
 #include "../../gfx/vk_android/vka_memu_size.h"
 #include "../../gfx/vk_android/vka_memu_sink.h"
+#include "../../gfx/vk_android/vka_memu_skip.h"
 #include "../../gfx/vk_android/vka_spvpatch.h"
 #include "../../gfx/vk_android/vka_shlib.h"
 #include "memu/memu_fixtures.h"
@@ -244,6 +245,38 @@ static void t_sink(void) {
 // DM_VK_MEMU_MODS=<folder>: every ms_ / ts_ <key>.in.spv there (DM_VK_MEMU_OUT's folded modules, what vka_memu_cs receives): the pass only reorders inside blocks,
 // the module converts with it on and off (DM_VK_MEMU_SINK), the same words when no unit moved, and where one did the converted module is valid whenever the one without
 // the pass is. With DM_VK_MEMU_OUT each moved module is written there as <key>.sunk.spv
+// The vertices no primitive uses left out (vka_memu_skip.h): the translator's plane copy form gets one atomic maximum, one more barrier and a test at each of its two
+// vertex copies, with every store it had; the other fixtures, whose stores are not of that form, and the form with its last barrier gone are left as they came
+static void t_skip(void) {
+    enum { N = sizeof MEMU_MESH_COPY / 4 };
+    size_t n = 0; vka_memu_skip_stats st; char err[256]; vka_memu_layout L;
+    uint32_t *o = vka_memu_skip(MEMU_MESH_COPY, N, &n, &st);
+    CHECK(o && st.indices == 2 && st.vertices == 2, "the plane copy form taken: %d index stores, %d vertex copies (%s)", st.indices, st.vertices, st.refused ? st.refused : "taken");
+    if (o) {
+        CHECK(count_op(o, n, 239) == 1 && count_op(o, n, 224) == count_op(MEMU_MESH_COPY, N, 224) + 1, "one OpAtomicUMax, one barrier more");
+        CHECK(count_op(o, n, 178) == count_op(MEMU_MESH_COPY, N, 178) + 2 && count_op(o, n, 247) == count_op(MEMU_MESH_COPY, N, 247) + 3, "a test a vertex copy, and lane 0's clear");
+        CHECK(count_op(o, n, 62) == count_op(MEMU_MESH_COPY, N, 62) + 3, "no store lost: two of a lane's largest index and the clear are new");
+        // in order: every index store, the atomic, the barrier, then the first vertex test
+        size_t idx = 0, at = 0, bar = 0, test = 0;
+        for (size_t i = 5; i < n; i += o[i] >> 16) { uint32_t op = o[i] & 0xffff; if (op == 172) idx = i; if (op == 239) at = i; if (op == 224) bar = i; if (op == 178 && !test) test = i; }
+        CHECK(idx && idx < at && at < bar && bar < test, "the maximum is whole before a vertex is tested");
+        CHECK(validate(o, n, "mesh_copy_skip"), "still a valid mesh module");
+        convert(o, n, 0, "mesh_copy_skip", &L);
+        CHECK(!vka_memu_skip(o, n, &(size_t){0}, &st), "not taken twice");
+        free(o);
+    }
+    convert(MEMU_MESH_COPY, N, 0, "mesh_copy", &L);
+    CHECK(vka_memu_layout_of(MEMU_MESH_COPY, N, &L, err, sizeof err) && L.max_v == 48 && L.max_p == 40 && L.indexed, "plane copy layout (%s)", err);
+    CHECK(!vka_memu_skip(MEMU_MESH_TRI, sizeof MEMU_MESH_TRI / 4, &n, &st) && st.refused && !n, "vertices stored before the indices: left as it came");
+    CHECK(!vka_memu_skip(MEMU_MESH_PTS, sizeof MEMU_MESH_PTS / 4, &n, &st) && st.refused, "the point fixture (no such copy): left as it came");
+    CHECK(!vka_memu_skip(MEMU_TASK, sizeof MEMU_TASK / 4, &n, &st) && st.refused, "a task module: left as it came");
+    static uint32_t w[N]; memcpy(w, MEMU_MESH_COPY, sizeof w); size_t last = 0;
+    for (size_t i = 5; i < N; i += w[i] >> 16) if ((w[i] & 0xffff) == 224) last = i;
+    for (int k = 0; k < 4; k++) w[last + (size_t)k] = 1u << 16;   // four OpNops
+    CHECK(!vka_memu_skip(w, N, &n, &st) && st.refused, "no barrier between the program and its copies: left as it came");
+    CHECK(!vka_memu_skip(w, 3, &n, &st) && st.refused, "not SPIR-V");
+}
+
 static uint32_t *read_spv(const char *path, size_t *n) {
     FILE *f = fopen(path, "rb"); if (!f) return NULL;
     fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);
@@ -342,6 +375,7 @@ int main(void) {
     t_size();
     t_feeds();
     t_sink();
+    t_skip();
     char err[256]; vka_memu_layout L; size_t on;
     if (vka_memu_layout_of(MEMU_MESH_TRI, sizeof MEMU_MESH_TRI / 4, &L, err, sizeof err)) t_vaddr(&L, "mesh_tri");
     if (vka_memu_layout_of(MEMU_MESH_PTS, sizeof MEMU_MESH_PTS / 4, &L, err, sizeof err)) t_vaddr(&L, "mesh_pts");

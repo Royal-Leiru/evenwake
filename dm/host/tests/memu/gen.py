@@ -4,7 +4,7 @@
 import os, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FIXTURES = [('mesh_tri', 'MEMU_MESH_TRI'), ('mesh_pts', 'MEMU_MESH_PTS'), ('task', 'MEMU_TASK'), ('fs_prim', 'MEMU_FS_PRIM'), ('sink', 'MEMU_SINK')]
+FIXTURES = [('mesh_tri', 'MEMU_MESH_TRI'), ('mesh_pts', 'MEMU_MESH_PTS'), ('task', 'MEMU_TASK'), ('fs_prim', 'MEMU_FS_PRIM'), ('sink', 'MEMU_SINK'), ('mesh_copy', 'MEMU_MESH_COPY')]
 
 
 def main():
