@@ -4160,7 +4160,10 @@ void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {
     walk_all(d, sh);
     VkPipeline p = cs_pipe(sh[5], &lay);   // (from the walk: the retyped pipeline or the base one, only the one dispatched)
     if (vka_hung()) return;   // a hang declared while the pipeline was made (this fork)
-    if (!p) { g_skipped++; if (vks_pipeline_counts(vka_pso_wait)) g_skip_dev[VKS_PIPELINE]++; return; }
+    // A network the upscaler setting replaces does not need its own pipeline: one the driver refused (Qualcomm's 512.676 on Ocarina of Time's 48d00da84b3484df) or
+    // still builds goes on to the replacement below, and is skipped only where the network itself would run (ndsr_net)
+    int no_pipe = !p, pipe_counts = no_pipe && vks_pipeline_counts(vka_pso_wait);
+    if (no_pipe && !vka_ndsr_without_pipeline(ndsr_iface(sh[5]), VKA_ENV("DM_VK_NDSR", 4))) { g_skipped++; if (pipe_counts) g_skip_dev[VKS_PIPELINE]++; return; }
     if (g_do_nk || g_do_all) dobj_note(sh[5]->key, g_wk.r[5], g_wk.n[5]);   // DM_VK_DISP_OBJ (g_do_nk -1: not read yet)
     ind_note_dispatch(sh[5]->key, g_wk.r[5], g_wk.n[5]);   // DM_VK_IND_PEEK=4: who may write indirect arguments
     {   // DM_VK_BIND_LOG=<hex key>[,…]: the binding records of those compute shaders' dispatches (the first 12 in all) (what each binding is bound to), to follow a pass's inputs and outputs
@@ -4290,6 +4293,7 @@ void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {
         }
       } }
   ndsr_net:
+    if (no_pipe) { g_skipped++; if (pipe_counts) g_skip_dev[VKS_PIPELINE]++; return; }   // nothing took the network's place
     { int rc = vka_tbuf_recopy();   // DM_VK_TBUF_RECOPY (vka_tbuf.c)
       for (int i = 0; i < g_wk.n[5]; i++) if (g_wk.r[5][i].what == VKA_R_TEX && g_wk.r[5][i].tid && (rc ? (g_wk.r[5][i].dim & DMSH_VK_DIM_MASK) != 5 && vka_tex_id_is_buffer(g_wk.r[5][i].tid) : vka_tbuf_pending(g_wk.r[5][i].tid, g_wk.r[5][i].dim))) {
           if (rc) vka_tbuf_refresh_force(g_wk.r[5][i].tid, g_wk.r[5][i].dim, g_cb);

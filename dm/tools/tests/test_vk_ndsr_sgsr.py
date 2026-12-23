@@ -36,6 +36,9 @@ typedef struct {
 int main(void) {
     assert(vka_ndsr_srgb_opaque(UINT64_C(0x8e1f2bfeed153d12)));
     assert(!vka_ndsr_srgb_opaque(UINT64_C(0x8e1f2bfeed153d13)));
+    // No pipeline: only a network, and only with a replacement chosen, goes on.
+    assert(vka_ndsr_without_pipeline(1, 4) && vka_ndsr_without_pipeline(1, 1));
+    assert(!vka_ndsr_without_pipeline(1, 0) && !vka_ndsr_without_pipeline(0, 4) && !vka_ndsr_without_pipeline(0, 0));
     const VkFormat rgb10a2 = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
     vka_img src = {.img = (VkImage)(uintptr_t)1, .f = {rgb10a2}, .d = {NVN_TEXTURE_TARGET_2D},
                    .aspect = VK_IMAGE_ASPECT_COLOR_BIT, .usage = VK_IMAGE_USAGE_SAMPLED_BIT,
@@ -85,6 +88,16 @@ int main(void) {
             subprocess.run([str(exe)], check=True)
 
     @unittest.skipUnless(shutil.which("spirv-val") and shutil.which("spirv-dis"), "SPIRV-Tools needed")
+    def test_a_network_without_a_pipeline_never_reaches_its_own_dispatch(self):
+        source = (VK / "vka_draw.c").read_text(encoding="utf-8")
+        body = source[source.index("int no_pipe = !p"):]
+        body = body[:body.index("\n}\n")]
+        # Every way past the replacements meets the check before anything binds or dispatches the missing pipeline.
+        label = body.index("  ndsr_net:\n")
+        self.assertTrue(body[label:].startswith("  ndsr_net:\n    if (no_pipe) {"))
+        self.assertNotRegex(body[:label], r"vkCmdBindPipeline\([^;]*\bp\)")
+        self.assertRegex(body[label:], r"vkCmdBindPipeline\([^;]*\bp\)")
+
     def test_embedded_shaders_decode_once_and_store_opaque_alpha(self):
         self.check_shader("sgsr", "sgsr_unorm", 2)
         self.check_shader("fsr", "rcas_unorm", 1)

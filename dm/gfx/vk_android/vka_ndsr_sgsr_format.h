@@ -6,6 +6,10 @@ static inline int vka_ndsr_srgb_opaque(uint64_t shader_key) {
     return shader_key == UINT64_C(0x8e1f2bfeed153d12);
 }
 
+// A dispatch without a pipeline (refused, or still being made) goes on only when it is a replaceable network and the
+// setting asks for a replacement (DM_VK_NDSR above 0). Whether the replacement fits its textures is decided after that.
+static inline int vka_ndsr_without_pipeline(int network, int mode) { return network && mode > 0; }
+
 static inline int vka_ndsr_rgb10a2_pair(const vka_img *src, const vka_img *dst, VkFormat src_view, VkFormat dst_view) {
     return src && dst && src->img != dst->img && src_view == VK_FORMAT_A2B10G10R10_UNORM_PACK32 &&
            src_view == dst_view && src->f.vk == src_view && dst->f.vk == dst_view;
