@@ -46,6 +46,28 @@ int main(void) {
     CHECK(!rcg_slot_ok(20, 0, 20, 100, 16384), "a slot whose copy is not recorded was usable");
     CHECK(!rcg_slot_ok(5, 6, 20, 100, 16384), "a slot from before the copies began was usable");
     CHECK(!rcg_slot_ok(10, 0, 20, 10 + 16384 + 1, 16384), "a slot the ring reused was usable");
+    // Which results are copied: a fresh report of one query at an address a condition tested lately
+    CHECK(!rcg_want(0, 500, 1, 1), "a report no condition ever tested was wanted");
+    CHECK(rcg_want(400, 500, 1, 1) && rcg_want(500, 500, 1, 1), "a report tested lately was not wanted");
+    CHECK(!rcg_want(400, 400 + RCG_KEEP + 1, 1, 1), "a report not tested for long was wanted");
+    CHECK(rcg_want(UINT32_MAX - 5, 10, 1, 1), "the submission count's wrap lost a tested report");
+    CHECK(!rcg_want(400, 500, 0, 1) && !rcg_want(400, 500, 1, 2) && !rcg_want(400, 500, 1, 0), "a report no predicate can use was wanted");
+    // The copies: every wanted query once, in order, inside the ring, no unwanted one
+    enum { N = 64 };
+    for (uint32_t seed = 1; seed < 400; seed++) {
+        uint8_t want[N]; uint32_t x = seed * 2654435761u; for (int i = 0; i < N; i++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; want[i] = x % 100 < seed % 101; }
+        uint64_t from = seed * 7, end = from + seed % (N + 1), s = from, at = from; uint32_t k;
+        while ((k = rcg_next_run(want, &s, end, N))) {
+            CHECK(s >= at && s + k <= end && s % N + k <= N, "seed %u: a copy of %u at %llu is outside or crosses the ring's end", seed, k, (unsigned long long)s);
+            for (; at < s; at++) CHECK(!want[at % N], "seed %u: wanted query %llu was passed over", seed, (unsigned long long)at);
+            for (; at < s + k; at++) CHECK(want[at % N], "seed %u: unwanted query %llu was copied", seed, (unsigned long long)at);
+            s += k;
+        }
+        for (; at < end; at++) CHECK(!want[at % N], "seed %u: wanted query %llu was not copied", seed, (unsigned long long)at);
+    }
+    uint8_t all[N]; for (int i = 0; i < N; i++) all[i] = 1;
+    uint64_t s = 60; CHECK(rcg_next_run(all, &s, 70, N) == 4 && s == 60, "a run did not stop at the ring's end");
+    s = 64; CHECK(rcg_next_run(all, &s, 70, N) == 6 && s == 64, "the run after the ring's end is not the rest");
     printf("%s: %s\n", __FILE__, fails ? "FAILED" : "ok");
     return fails != 0;
 }

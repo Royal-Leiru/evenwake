@@ -357,6 +357,18 @@ In the warmed Kokiri Forest view on an Odin 3 with Qualcomm 891.14, four alterna
 
 ## Asterwake on Adreno 740
 
+### Kokiri Forest's frame on Turnip (2026-12-23)
+
+Bundled v3 driver, 1.1.1, Performance, full vegetation, frame generation off, standing beside Saria: about 22 fps and 42.8 to 44.5 ms of GPU time a frame. Split by draw and dispatch (each measured alone, so the parts add up to more than the frame):
+
+- Depth prepass 794 draws 7.7 ms; main colour pass 797 draws 18.7 ms split, 8.7 unsplit; mesh programs run as compute 6.9 ms; shadow maps 2.1 ms.
+- One step of 94 small dispatches, 3.0 ms. The suspect is [float adds to one memory word](../../../docs/reference/shaders.md#float-adds-to-one-memory-word-vulkan-replay-turnip), now rewritten at load (`DM_VK_FADD_REDUCE`).
+- [Occlusion result copies](../../../docs/reference/rendering.md#occlusion-results-copied-for-reports-nothing-tests) at the commits, 1.3 to 2.0 ms; now only results a condition tests (`DM_VK_RC_COPY`).
+- Pixel shader `5ad65c0eefd09c7f`, one 480x270 draw of the mist over the ground, 2.0 to 2.8 ms. `DM_OOT_GROUND_MIST=0` leaves it out. No option row offers it: its two targets then keep what they held, and how that looks is open.
+- `DM_OOT_SHADOW_RANGE=200` is recommended here (Game options, No shadows past their fade). Expected 0.3 to 0.5 ms in the forest.
+
+**Open:** none of these changes has been measured in the game yet. The 3.0, 2.0 and 2.8 ms are what the steps cost before them.
+
 On the AYN Thor with Turnip, the recommended profile matches the tested main app. Performance sets a 960×540 scene and 1280×720 output with SGSR 1. Frame rate cap is **Uncapped**. The profile encodes this as `fps_cap=60`, which the launcher maps to `DM_FPS_LIMIT=0`. The game keeps its 60 fps frame-step target. **Use recommended** disables both **Hold 60 fps** and **Skip hidden layers** so the frame step can adapt and the renderer draws every layer. Full vegetation uses the game's own foliage and model detail distances. Keep GPU clock up, Background pipelines and Predict unseen pipelines are enabled. The boot hold prepares the recorded pipelines before play.
 
 The Adreno 740 Turnip recommendation enables Faster shader memory reads (`DM_VK_RAWLOAD=1`). On the long Hyrule Field route with Turnip 944ddb8 and a warm cache, GPU median fell from 48.4 ms to 44.3–44.8 ms and p95 from 56.4 ms to 54.5–55.4 ms. Long displayed frame counts varied across the paired runs. The updated shader modules rebuild their driver pipelines on first launch. Subsequent preparation took about 3 seconds.

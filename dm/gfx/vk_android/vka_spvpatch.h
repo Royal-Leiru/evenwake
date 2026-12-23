@@ -16,6 +16,10 @@ int vka_spv_subgroup_rows(const uint32_t *w, size_t nw);
 // the subgroup has exactly 64 lanes (vka_spv_bcast.c). A malloc'd copy (*out_nw words, *sites the shuffles rewritten); NULL with err empty when the module has none, NULL
 // with the reason in err when it cannot be read
 uint32_t *vka_spv_half_bcast(const uint32_t *w, size_t nw, size_t *out_nw, int *sites, char *err, size_t errn);
+// A compute module's float adds to memory (each a compare-and-swap retry loop) added up over the subgroup first where every lane adds to the same word (vka_spv_fadd.c,
+// DM_VK_FADD_REDUCE). A malloc'd copy (*out_nw words, *sites the loops changed, *left loops of that look not taken); NULL with err empty when there is nothing to change,
+// NULL with the reason in err when the module cannot be read
+uint32_t *vka_spv_fadd_reduce(const uint32_t *w, size_t nw, size_t *out_nw, int *sites, int *left, char *err, size_t errn);
 // A geometry shader's memory writes, counted (the return; -1 with err on failure) and, with out and a count above 0, the module with each of them made only by the run of
 // the shader that first claims its primitive in the storage buffer at set 0 binding (zeroed for each draw, a word per primitive), malloc'd (*out_nw words): vka_spvpatch.c
 int vka_spv_gs_claim(const uint32_t *w, size_t nw, uint32_t binding, uint32_t **out, size_t *out_nw, char *err, size_t errn);

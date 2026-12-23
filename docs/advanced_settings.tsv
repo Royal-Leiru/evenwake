@@ -342,9 +342,10 @@ DM_OODLE_SERVE	developer	Game			text			both
 DM_OODLE_SOCKET	internal	Packing			text			both						set by the launcher during Prepare	
 DM_OOT_FOLIAGE_DISTANCE	friendly	Graphics	Foliage distance	the game is slow where there is grass, bushes or trees (a shorter distance draws less of them)	choice	Long (75%)=75;Medium (50%)=50;Short (35%)=35	Full (the game's own)	game	Grass, bushes and small trees end nearer and appear as you walk.			0400486024DEC000	slow;fps;lag		live
 DM_OOT_FPS_UNLOCK	developer	Performance			text			both							
+DM_OOT_GROUND_MIST	developer	Graphics			text			both							
 DM_OOT_LOD_SCALE	friendly	Graphics	Model detail distance	the game is slow in a town or field (models switch to simpler versions nearer)	choice	A little nearer (0.75)=0.75;Nearer (0.5)=0.5;Much nearer (0.3)=0.3	Full (the game's own)	game	Distant people, buildings and props look simpler and may change as you walk closer.			0400486024DEC000	slow;fps;lag		live
 DM_OOT_MAX_RESOLUTION	developer	Game			text			both							
-DM_OOT_SHADOW_RANGE	friendly	Graphics	Shadow range	the game is slow in a field or town (a shorter range draws fewer shadow casters)	choice	Long (500)=500;Medium (200)=200;Short (100)=100;Very short (50)=50	Full (the game's own)	game	Shadows end nearer to Link; at Short and Very short distant shadows stop at a line.			0400486024DEC000	slow;fps;lag		live
+DM_OOT_SHADOW_RANGE	friendly	Graphics	Shadow range	the game is slow in a field or town (a shorter range draws fewer shadow casters)	choice	Long (500)=500;Medium (200)=200;Short (100)=100;Very short (50)=50	Full (the game's own), or 200 with Game options > No shadows past their fade	game	Shadows end nearer to Link; at Short and Very short distant shadows stop at a line.			0400486024DEC000	slow;fps;lag		live
 DM_OOT_SHORT_YIELD	developer	Game			text			both							
 DM_OOT_TEXTURE_POOL_X2	developer	Memory			text			both							
 DM_OOT_WIDE_KEEP	developer	Diagnostics			text			both							
@@ -579,6 +580,7 @@ DM_VK_EVENT_GATE	developer	Graphics			text			both
 DM_VK_EVENT_LOG	developer	Diagnostics			text			both							
 DM_VK_EVENT_PARK_MS	developer	Diagnostics			text			both							
 DM_VK_EVENT_WAIT	developer	Graphics			text			both							
+DM_VK_FADD_REDUCE	developer	Graphics			text		1 with Turnip, 0 with other drivers	both							
 DM_VK_FD_ALIAS	developer	Graphics			text			both							
 DM_VK_FG	developer	Graphics			text			both							
 DM_VK_FG_OWNFMT	developer	Diagnostics			text			both							
@@ -788,6 +790,7 @@ DM_VK_ONE_LANE_BASE	developer	Graphics			text			both
 DM_VK_OOT_LIGHT_ATLAS_PREFETCH	developer	Diagnostics			text			game							
 DM_VK_OQ_MIN1	developer	Diagnostics			text			both							
 DM_VK_OQ_SPLIT_PASS	developer	Diagnostics			text		1 with Qualcomm's driver when the game profile asks for it, 0 otherwise	both							
+DM_VK_OQ_TESTED	developer	Diagnostics			text			both							
 DM_VK_OVERLAY	developer	Graphics			text			both							
 DM_VK_PACE_LOG	developer	Diagnostics			text			both							
 DM_VK_PACE_PROF	developer	Diagnostics			text			both							
@@ -884,6 +887,7 @@ DM_VK_RANGE_WATCH_FROM	developer	Diagnostics			text			both
 DM_VK_RANGE_WATCH_LINES	developer	Diagnostics			text			both							
 DM_VK_RAWLOAD	developer	Diagnostics			text			both							
 DM_VK_RAWLOAD_SPV	internal	Diagnostics			text			both						test harness	
+DM_VK_RC_COPY	developer	Performance			text			both							
 DM_VK_RC_GPU	advanced	Performance	GPU occlusion culling	the game is slow where much is hidden behind walls or hills (the GPU skips hidden draws itself)	toggle	Off=0;On=1	Off; Ocarina of Time's profile recommends it on the Adreno 740 with Turnip (Game settings)	both	Measured on Ocarina of Time with the Turnip driver only.			0100152000022000,01006F8002326000,0100B99019412000,0100F2C0115B6000,040015100B514001,0400380020056000,0400486024DEC000,040074A01BF12000,0400C3F00006E000	slow;fps		
 DM_VK_RC_LOG	developer	Diagnostics			text			both							
 DM_VK_RC_LOG_FROM	developer	Diagnostics			text			both							

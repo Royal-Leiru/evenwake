@@ -425,10 +425,38 @@ static VkResult VKAPI_CALL csm_rl(VkDevice d, const VkShaderModuleCreateInfo *ci
              mode == 9 ? "read the sink (diagnostic, wrong picture)" : "read through the entry kept last", mode);
     return r;
 }
+// ---------- Float adds to one memory word (DM_VK_FADD_REDUCE, vka_spv_fadd_reduce): a compute module's lanes add their values up first, one of them adds the sum ----------
+// Restart only (modules are made once); default on with Turnip where compute has the subgroup operations it needs. The translator's float atomic add is a compare-and-swap
+// loop, and a shader that sums over a workgroup sends all its lanes at one word: a group of 128 took 133 us that way on the Adreno 740 and 4.9 us added up first (synthetic
+// program, Turnip v3, 2026-12-23), the same sum. Lanes that add to different words keep the loop (4.8 us then, 6.5 us with the test in front of it)
+static _Atomic uint64_t g_fa_mods, g_fa_sites, g_fa_left, g_fa_refused;
+static int fadd_on(void) {
+    enum { NEED = VK_SUBGROUP_FEATURE_BASIC_BIT | VK_SUBGROUP_FEATURE_VOTE_BIT | VK_SUBGROUP_FEATURE_ARITHMETIC_BIT };
+    return VKA_ENV("DM_VK_FADD_REDUCE", V.driver_id == VK_DRIVER_ID_MESA_TURNIP) && (V.subgroup_ops & NEED) == NEED && (V.subgroup_stages & VK_SHADER_STAGE_COMPUTE_BIT);
+}
+static VkResult VKAPI_CALL csm_fa(VkDevice d, const VkShaderModuleCreateInfo *ci, const VkAllocationCallbacks *a, VkShaderModule *m) {
+    if (!ci || !ci->pCode || ci->codeSize < 20 || !fadd_on()) return csm_rl(d, ci, a, m);
+    size_t on = 0; int sites = 0, left = 0; char err[200] = "";
+    uint32_t *o = vka_spv_fadd_reduce(ci->pCode, ci->codeSize / 4, &on, &sites, &left, err, sizeof err);
+    if (left) atomic_fetch_add(&g_fa_left, (uint64_t)left);
+    if (!o) {
+        if (err[0] && atomic_fetch_add(&g_fa_refused, 1) < 8) VRED("float adds: a module not rewritten (%s): used as it is", err);
+        return csm_rl(d, ci, a, m);
+    }
+    VkShaderModuleCreateInfo c2 = *ci; c2.codeSize = on * 4; c2.pCode = o;
+    VkResult r = csm_rl(d, &c2, a, m);
+    free(o);
+    if (r) { VRED("float adds: the driver refused a rewritten module (%d): used as it is", r); return csm_rl(d, ci, a, m); }
+    uint64_t nm = atomic_fetch_add(&g_fa_mods, 1) + 1, ns = atomic_fetch_add(&g_fa_sites, (uint64_t)sites) + (uint64_t)sites;
+    if (nm == 1 || !(nm & (nm - 1)))
+        VLOGQ(shader, "float adds: %llu compute modules add their lanes up before the memory word (%llu loops; %llu loops of that look left as they are; DM_VK_FADD_REDUCE=0: off)",
+              (unsigned long long)nm, (unsigned long long)ns, (unsigned long long)atomic_load(&g_fa_left));
+    return r;
+}
 // The outermost hook: every module the host makes is counted (vka_shader_mod_stats), a pixel module's twin with it as one
 static _Atomic uint64_t g_mod_made, g_mod_freed;
 static VkResult VKAPI_CALL csm_pfb(VkDevice d, const VkShaderModuleCreateInfo *ci, const VkAllocationCallbacks *a, VkShaderModule *m) {
-    VkResult r = csm_rl(d, ci, a, m);
+    VkResult r = csm_fa(d, ci, a, m);
     if (!r && d == V.dev) atomic_fetch_add_explicit(&g_mod_made, 1, memory_order_relaxed);
     return r;
 }

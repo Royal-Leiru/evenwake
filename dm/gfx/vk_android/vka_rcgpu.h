@@ -50,4 +50,18 @@ static inline int rcg_use_count(int supported, int single, int inverted) {
 // A copied query result in the predicate buffer's slot s % n still holds query s at record time while query s + n has not begun (its copy comes after it): head is the
 // next query's sequence number, lo..copied the queries whose copies are recorded
 static inline int rcg_slot_ok(uint64_t s, uint64_t lo, uint64_t copied, uint64_t head, uint64_t n) { return s >= lo && s < copied && head <= s + n; }
+// Which results are worth the copy (DM_VK_RC_COPY): a condition can only use a report of one query with a reset before it (rcg_decide), at an address some condition tested
+// before; tested / now are submission numbers (0 = never tested), and an address nobody has tested for RCG_KEEP submissions is no longer copied. One tested again after that
+// (or for the first time) is unknown once, so its block is drawn, as with every report in flight before the GPU path; its next report is copied
+enum { RCG_KEEP = 4096 };
+static inline int rcg_want(uint32_t tested, uint32_t now, int fresh, uint64_t nq) { return tested && now - tested <= RCG_KEEP && fresh && nq == 1; }
+// The next copy among the queries *s .. end of a ring of n: *s moves to its first query and the length comes back, 0 when none is left. Only wanted queries, and never
+// across the ring's end: on the Adreno 740 a copied result costs 1.24 us and one more copy command 0.36 us (Turnip v3, 2026-12-23), so no gap is worth filling
+static inline uint32_t rcg_next_run(const uint8_t *want, uint64_t *s, uint64_t end, uint32_t n) {
+    uint64_t a = *s; while (a < end && !want[a % n]) a++;
+    *s = a; if (a >= end) return 0;
+    uint64_t stop = a - a % n + n, q = a + 1; if (stop > end) stop = end;
+    while (q < stop && want[q % n]) q++;
+    return (uint32_t)(q - a);
+}
 #endif

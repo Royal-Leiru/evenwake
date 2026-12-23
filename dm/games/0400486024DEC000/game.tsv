@@ -112,7 +112,7 @@ recommend	driver.id=8,driver.version>=0x80320000	driver=system
 recommend	any	res_preset=performance	vegetation=on
 # AYN Thor with Turnip, measured in field combat and town traversal. See README.md "Asterwake on Adreno 740".
 # The Hyrule Field long-route read-ahead and pool-release comparisons are in README.md "Asterwake on Adreno 740".
-recommend	gpu.vendor=0x5143,gpu.device=0x43050a01,driver.id=18	fps_cap=60	hold60=off	skip_layers=off	upscaler=sgsr1	vegetation=on	keep_gpu_up=on	pso_async=on	predict_pipelines=on	option.DM_OOT_FPS_UNLOCK=on	option.DM_VK_PREWARM=on	option.DM_VK_PSO_SLOTS=on	option.DM_VK_RC_GPU=on	option.DM_MEM_KEEP_MB=on	option.DM_VK_UNPLACE_ASYNC=on	option.DM_VK_RAWLOAD=on	option.DM_OOT_SHORT_YIELD=on	option.DM_VK_REPLAY_HOT=on	option.DM_VK_PUSH_DELTA=on	option.DM_VK_FIRST_EDGES_AFTER_UPLOAD=on	option.DM_VK_OOT_LIGHT_ATLAS_PREFETCH=on	option.DM_VK_OCCLUSION=on
+recommend	gpu.vendor=0x5143,gpu.device=0x43050a01,driver.id=18	fps_cap=60	hold60=off	skip_layers=off	upscaler=sgsr1	vegetation=on	keep_gpu_up=on	pso_async=on	predict_pipelines=on	option.DM_OOT_FPS_UNLOCK=on	option.DM_VK_PREWARM=on	option.DM_VK_PSO_SLOTS=on	option.DM_VK_RC_GPU=on	option.DM_MEM_KEEP_MB=on	option.DM_VK_UNPLACE_ASYNC=on	option.DM_VK_RAWLOAD=on	option.DM_OOT_SHORT_YIELD=on	option.DM_VK_REPLAY_HOT=on	option.DM_VK_PUSH_DELTA=on	option.DM_VK_FIRST_EDGES_AFTER_UPLOAD=on	option.DM_VK_OOT_LIGHT_ATLAS_PREFETCH=on	option.DM_VK_OCCLUSION=on	option.DM_OOT_SHADOW_RANGE=on
 # Keep real counts and batch query waits on the bundled v3 driver. See README.md "Asterwake on Adreno 740".
 recommend	gpu.vendor=0x5143,gpu.device=0x43050a01,driver.id=18,feature.bundled_query_wait_v3=1	skip_query_waits=on	option.DM_VK_OCCLUSION=off
 # Advanced › 3D scene (testers): fixed scales, labelled by scale (the launcher adds the size at the Advanced window where it has an output row). Names kept from before the
@@ -254,5 +254,8 @@ option	DM_VK_PSO_SLOTS	One background compile at a time	Pipelines compile one at
 option	DM_VK_RC_GPU	GPU occlusion culling	Lets the GPU skip drawing hidden objects.	restart
 option	DM_MEM_KEEP_MB	Limit background read-ahead	Limits file-backed pool read-ahead to 8 MiB/s for steadier frame timing (Turnip)	restart value=8
 option	DM_VK_UNPLACE_ASYNC	Release memory pools in background	Returns freed graphics memory on a worker to reduce hitches (Turnip)	restart
+# The fields' and Kokiri Forest's shadow pre-pass has faded the dynamic shadow out at 200, so nothing past it is seen there (README.md "Shadow range"). A value picked in
+# Advanced > Shadow range comes later and wins
+option	DM_OOT_SHADOW_RANGE	No shadows past their fade	Leaves out the shadow casters beyond the distance where fields and forest fade shadows out.	live	value=200
 # Any driver on this GPU. Measurements in the game notes (AYN Thor; README.md "Asterwake on Adreno 740")
 recommend	gpu.vendor=0x5143,gpu.device=0x43050a01	option.DM_VK_PROFILE_EDITS=on	option.DM_VK_MESH_PAYLOAD_DIRECT=on	option.DM_QOS_MAP=on	option.DM_VK_IMG_PARK=on

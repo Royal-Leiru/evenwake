@@ -60,6 +60,7 @@
     X(DM_NVN_CAPTURE_DRY,        VKS_AT_USE, env, host, "", 0, "1: a capture that records the frame's commands and memory but submits nothing of the frame to the GPU (no...") \
     X(DM_NVN_GPU_TS,             VKS_AT_USE, env, sync, "", 0, "segment or submission: : what timestamp reports record (GPU start / end of the segment holding each report,...") \
     X(DM_NVN_SHDUMP,             VKS_AT_USE, env, shader, "", 0, "=<dir>: saves programs missing from the shader map as <key>.ctl (control section) and <key>.code, to find the...") \
+    X(DM_OOT_GROUND_MIST,        1, live, draw, "", 0, "0: Ocarina of Time without the thin mist over the ground (a 480x270 ray march)") \
     X(DM_STEADY_LEGACY,          0, restart, host, "", 0, "1 uses awake seconds since boot for standard steady points and snapshots") \
     X(DM_TEMP,                   VKS_AT_USE, env, host, "", 0, "Temporary storage folder (default $DM_ROOT/run/platform/temp); stand-in system data goes in...") \
     X(DM_VK_ADPF,                VKS_AT_USE, restart, perf, "", 0, "0: no ADPF performance hint session (APerformanceHint, vka_perf.c): the replay reports no work durations to...") \
@@ -140,6 +141,7 @@
     X(DM_VK_EVENT_LOG,           VKS_AT_USE, restart, sync, "", 0, "=<n>: logs the first n parks, gates and releases at GPU waits: the queue, the submission, the wait and the...") \
     X(DM_VK_EVENT_PARK_MS,       VKS_AT_USE, restart, sync, "", 0, "=<ms>: how long a queue parked at a GPU wait waits for its producer before it is released with a [RED] line...") \
     X(DM_VK_EVENT_WAIT,          VKS_AT_USE, restart, sync, "", 0, "0: every GPU event and sync wait passes at once, as before 2026-11-09: submissions run in the order the game...") \
+    X(DM_VK_FADD_REDUCE,         V.driver_id == VK_DRIVER_ID_MESA_TURNIP, restart, shader, "", 0, "0 / 1: a compute shader's float adds to one memory word are added up over the subgroup first (vka_spv_fadd_reduce)") \
     X(DM_VK_FD_ALIAS,            VKS_AT_USE, restart, mem, "", 0, "0: on a driver without working placed maps, the readiness check and the replay's device do not try guest...") \
     X(DM_VK_FG,                  VKS_AT_USE, env, host, "", 0, "(read outside vk_android) not read as a switch: a prefix in the Vulkan replayer's list of the live run's settings it does not take from...") \
     X(DM_VK_FG_OWNFMT,           1, live, present, "", 0, "0: makes frame generation blit a window texture that shares its image with another format in the image's...") \
@@ -324,6 +326,7 @@
     X(DM_VK_ONE_LANE_BASE,       VKS_AT_USE, restart, shader, "", 0, "0: a compute shader whose subgroup operations run as one-invocation subgroups takes its base module, not its...") \
     X(DM_VK_OQ_MIN1,             0, live, sync, "", 0, "1: a counted samples-passed report of 0 writes 1 (diagnostic: nothing is hidden by occlusion, report timing kept)") \
     X(DM_VK_OQ_SPLIT_PASS,       VKS_AT_USE, live, sync, "", 0, "0 or 1 to override closing a depth pass after an active occlusion query is reported. On Qualcomm when the...") \
+    X(DM_VK_OQ_TESTED,           0, live, sync, "", 0, "1: the draws before a samples-passed report no render condition tests begin no occlusion query; the report writes 1") \
     X(DM_VK_OVERLAY,             1, live, present, "", 0, "0: the launcher's overlay (build tag, frame rate and its items) is shown by Android views over the game...") \
     X(DM_VK_PACE_LOG,            5000, live, perf, "", 0, "=<ms>: a [vk] pace line every that many ms: intervals, fps, GPU busy and span p50/p90, the replay's recording...") \
     X(DM_VK_PACE_PROF,           16, live, perf, "", 0, "=<n>: with DM_VK_PACE_LOG, one draw in n is timed by phase for the [vk] pace cost line (ten counter reads in...") \
@@ -423,6 +426,7 @@
     X(DM_VK_RANGE_WATCH_LINES,   400, live, draw, "", 0, "=<n>: with DM_VK_RANGE_WATCH, the most lines logged in a run (default 400)") \
     X(DM_VK_RAWLOAD,             0, restart, shader, "", 0, "1 or 9: the 16-byte raw global memory loads of a shader (docs/reference/shaders.md, Raw global memory loads...") \
     X(DM_VK_RAWLOAD_SPV,         VKS_AT_USE, env, host, "", 0, "(read outside vk_android) =<file>: a SPIR-V module with a 16-byte raw global memory load helper that t_android_spvpatch rewrites with...") \
+    X(DM_VK_RC_COPY,             1, live, sync, "", 0, "0: every occlusion query's result is copied for the GPU's render conditions, not only those a condition tested lately") \
     X(DM_VK_RC_GPU,              0, live, sync, "", 0, "=1: render conditions on occlusion reports still in flight are decided on the GPU (VK_EXT_conditional_rendering) instead of drawing as unknown on the CPU") \
     X(DM_VK_RC_LOG,              0, restart, sync, "", 0, "=<lines>: logs render conditions as the replay decides them (rc lines): counter resets and query reports,...") \
     X(DM_VK_RC_LOG_FROM,         0, live, sync, "", 0, "=<frame>: with DM_VK_RC_LOG, logs only from that frame on (reports before it are still recorded for the rc...") \

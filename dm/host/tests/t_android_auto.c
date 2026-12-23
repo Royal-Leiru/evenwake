@@ -27,10 +27,11 @@ int main(void) {
     CHECK(!val(r, n, "DM_VK_MESH") && !val(r, n, "DM_VK_GS_FILL") && !val(r, n, "DM_VK_ONE_LANE") && !val(r, n, "DM_VK_OQ_SPLIT_PASS") && !val(r, n, "DM_VK_PREWARM"),
           "Turnip: no Qualcomm rule");
     CHECK((v = val(r, n, "DM_VK_HALF_BCAST")) && !strcmp(v, "1"), "Turnip: half-subgroup shuffles as broadcasts");
-    CHECK(n == 7, "Turnip: 7 rules, got %d", n);
+    CHECK((v = val(r, n, "DM_VK_FADD_REDUCE")) && !strcmp(v, "1"), "Turnip: float adds added up over the subgroup first");
+    CHECK(n == 8, "Turnip: 8 rules, got %d", n);
     // ... running Ocarina of Time: map snapshot sub-blocks too; Qualcomm's driver does not take it
     n = vka_auto_rules(&(vka_auto_in){.driver_id = VKA_DRV_TURNIP, .game_oot = 1}, r, 16);
-    CHECK((v = val(r, n, "DM_VK_MAPS_SUBBLOCK")) && !strcmp(v, "1") && n == 8, "Turnip, Ocarina of Time: map sub-blocks (%d rules)", n);
+    CHECK((v = val(r, n, "DM_VK_MAPS_SUBBLOCK")) && !strcmp(v, "1") && n == 9, "Turnip, Ocarina of Time: map sub-blocks (%d rules)", n);
     n = vka_auto_rules(&(vka_auto_in){.driver_id = VKA_DRV_QCOM, .game_oot = 1}, r, 16);
     CHECK(!val(r, n, "DM_VK_MAPS_SUBBLOCK"), "Qualcomm, Ocarina of Time: no map sub-blocks");
 

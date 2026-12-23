@@ -2597,6 +2597,12 @@ static int fs_keys_hit(fs_keys *l, const char *name, uint64_t fs) {
     return 0;
 }
 static int skip_fs(uint64_t fs) { static fs_keys l = {.gen = ~0u}; return fs_keys_hit(&l, "DM_VK_SKIP_FS", fs); }
+// DM_OOT_GROUND_MIST=0 (live, Ocarina of Time, a player's choice): the draw that marches the thin mist over the ground through its volume (480x270, two targets of light and
+// cover the scene is then blended with) is left out, so there is no such mist; other fog is the game's. Kokiri Forest, Adreno 740: 2.0 to 2.8 ms of 44 a frame
+static int oot_mist_off(uint64_t fs) {
+    static int oot = -1; if (oot < 0) oot = !strcmp(DM_GAME_ID, "0400486024DEC000");
+    return oot && fs == 0x5ad65c0eefd09c7full && !VKA_ENV("DM_OOT_GROUND_MIST", 1);
+}
 // DM_VK_TINT_FS=<fragment key>[,…] (live, up to 8; diagnostic): every float colour target those pixel shaders write blends to magenta (the blend constant times one plus
 // the target times zero), so a draw that paints black, which dropping (DM_VK_SKIP_FS) cannot show over a depth prepass, shows where it lands. Depth, stencil, the channel
 // mask and logic op stay the game's; the draw's blend state is put back when it returns (tint_restore), so no other draw sees it
@@ -3206,7 +3212,7 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
     }
     if (expand && ind && !(expand == 1 && dw && !dw->mdi_cnt && vka_qdx_args(ind, NULL, NULL)))
         SKIP("an indirect draw of %s is not on Vulkan yet: skipped", expand == 1 ? (di ? "indexed quads" : dw->mdi_cnt ? "multi-draw quads" : "quads (conversion unavailable)") : "a line loop");
-    if (!mesh && sh[1] && skip_fs(sh[1]->key)) { g_skipped++; return; }
+    if (!mesh && sh[1] && (skip_fs(sh[1]->key) || oot_mist_off(sh[1]->key))) { g_skipped++; return; }
     tint_save tint __attribute__((cleanup(tint_restore))) = {0};
     if (sh[1] && tint_fs(sh[1]->key)) tint_apply(&tint, d);
     if (bisect_drop(sh) || vka_cap_dry()) { g_skipped++; return; }   // (a dry capture: nothing more goes to the GPU, vka_capture.c)

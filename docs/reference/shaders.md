@@ -2017,6 +2017,16 @@ Finding, keying and translating shaders (`dm/gfx/tools/shader_split.py`, `dmsh_b
 - **Fix:** `shader_split.py` reports and omits a framed, nonempty module only when both the Unreal ray frequency and NVN2 stage byte 8 agree. Keep the original archive indices. Empty or contradictory records remain errors.
 - **Found on:** [Stellar Blade report](https://github.com/Link-248/asterwake/issues/55). The report identifies the frequency. Confirm the control byte on the original input.
 
+### Float adds to one memory word (Vulkan replay, Turnip)
+
+- **Symptom:** (Android) compute dispatches of a few thread groups take tens to hundreds of microseconds each. Ocarina of Time's Kokiri Forest on an Adreno 740 has a step of 94 small dispatches that took 3.0 ms of a 44.5 ms GPU frame.
+- **Cause:** Maxwell adds a float to memory in one instruction (`ATOM.FADD` and its global form). SPIR-V needs `VK_EXT_shader_atomic_float` for that, which Turnip does not offer on the Adreno 740 (`shaderBufferFloat32AtomicAdd` absent, v3, 2026-12-23), so the translator writes a load, add and compare-and-swap loop. When every lane adds to the same word, one lane succeeds a turn and a group of 64 needs up to 64 turns.
+- **Fix:** `vka_spv_fadd_reduce` (`vka_spv_fadd.c`, `DM_VK_FADD_REDUCE`, default on with Turnip, restart) rewrites such loops when the module loads. If all active lanes name the same word, a subgroup reduction sums their values and one elected lane runs the loop with the sum; the others skip it. If the addresses differ, every lane runs the loop as before. A loop is left alone when the shader reads the old value, when its blocks hold anything else, or when the module is not compute or is below SPIR-V 1.3. The log line `float adds: ...` counts what was rewritten and left.
+- **Measured with a synthetic shader, not in a game** (one group of 64 lanes, one word, sums equal on every GPU): Adreno 740 with Turnip v3 133.4 to 4.9 us a dispatch, RTX 4080 Laptop 360.6 to 5.5, AMD 610M 47.0 to 1.3. Lanes that add to two words keep the loop (69.7 to 71.0 us); lanes that all add to different words pay for the test (4.8 to 6.5 us). What the forest step gains is open.
+- **The order of the additions changes**, as it does from run to run on the console: the last bits of a sum can differ.
+- **Tests:** `dm/tools/tests/test_vka_fadd_reduce.py`.
+- **Found on:** [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md).
+
 ### Repeated decompression during Unreal shader discovery
 
 - **Symptom:** discovery makes little progress while reading many small pak entries in a compressed NUP.
