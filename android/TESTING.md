@@ -331,6 +331,8 @@ python3 scripts/bench_android.py report --tsv "$RUN/frames.tsv" --log "$RUN/game
 
 The half-open window uses the host frame timestamp. Exact host FPS, worst frame and counts strictly above 33.3 and 66.7 ms require continuous frame rows covering both ends of the window. With only `--log`, the report shows the observed `[longframe]` entries and their maximum. A log can anchor on frame 1 when it recorded that frame. Use `--screenshot` and `--exit-info` to link saved evidence.
 
+`host_fps` counts the frames the game handed to the host. `presentation` says what became of them: `frames_presented` (the frame has a present time), `frames_dropped` (the host did not present it) and `frames_unreported` (neither was written, for example near the end of a capture, or a frame the driver never reported). `presented_fps` and the present intervals are given only when the window is complete and has no unreported frame. The present time is the display's where the driver has `VK_GOOGLE_display_timing`. Elsewhere it is when the host handed the frame to the present queue. Frame generation's extra images are not counted. A capture that repeats a frame's host timing (`repeated_timing_frames`) gets no exact metrics.
+
 ### Bookmarks and teleport (Donkey Kong Bananza)
 
 With `DM_DEVTOOLS=1`, `android/tools/dkpose save|load <name>` keeps DK's position and facing as a bookmark (`DM_POSE_GET`, `DM_POSE_SET`), `nxrun -p <name>` puts him back there before the steps, and `DM_TELEPORT=<stage>,<arrival GUID>` enters a stage the way a door does (`DM_TELEPORT=?` logs the last door's pair). They work only on the main build named in the game profile's `devtools` row, which also holds the code offsets they use (`dm/games/040074A01BF12000/game.tsv`); another build gets a `[RED]` line.

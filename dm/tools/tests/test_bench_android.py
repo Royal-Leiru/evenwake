@@ -112,6 +112,54 @@ class BenchAndroid(unittest.TestCase):
                     "logged_frames_over_33_3_ms": 2, "logged_frames_over_66_7_ms": 1,
                 })
 
+    def test_presentation_separates_dropped_frames_from_host_frames(self):
+        def capture(dropped=(), unreported=(), repeat=None):
+            lines, before = ["frame\tname\tvalue"], True
+            for frame in range(1, 14):
+                stamp = 5 + frame * 0.05
+                lines += [f"{frame}\t@frame_ms\t50", f"{frame}\t@t_s\t{stamp:.3f}"]
+                shown = frame not in dropped and frame not in unreported
+                # As WindowPresent writes them: no interval for the frame after one that has no time
+                if frame in dropped:
+                    lines.append(f"{frame}\t@presented_ms\t-1")
+                elif shown:
+                    lines += [f"{frame}\t@presented_ms\t50"] if before else []
+                    lines.append(f"{frame}\t@pres_at_ms\t{stamp * 1000 + 20:.3f}")
+                before = shown
+            if repeat:
+                lines.append(f"{repeat}\t@t_s\t{5 + repeat * 0.05:.3f}")
+            return "\n".join(lines) + "\n"
+
+        with tempfile.TemporaryDirectory() as temp:
+            tsv = Path(temp) / "frames.tsv"
+
+            def run(**kinds):
+                tsv.write_text(capture(**kinds))
+                return report(tsv, None, None, None, 0.05, 0.5, "first_timed_frame")
+
+            clean, dropping = run(), run(dropped=(4, 8))
+            self.assertEqual(clean["presentation"], {
+                "frames_presented": 10, "frames_dropped": 0, "frames_unreported": 0, "presented_fps": 20.0,
+                "present_interval_p50_ms": 50.0, "present_interval_p95_ms": 50.0, "present_interval_p99_ms": 50.0,
+                "worst_present_interval_ms": 50.0,
+            })
+            # The host's frame rate is the same in both
+            self.assertEqual(clean["metrics"], dropping["metrics"])
+            self.assertEqual(dropping["presentation"]["frames_dropped"], 2)
+            self.assertEqual(dropping["presentation"]["presented_fps"], 16.0)
+            self.assertEqual(dropping["presentation"]["worst_present_interval_ms"], 100.0)
+
+            partial = run(unreported=(6,))
+            self.assertEqual(partial["metrics"], clean["metrics"])
+            self.assertEqual(partial["presentation"]["frames_unreported"], 1)
+            self.assertIsNone(partial["presentation"]["presented_fps"])
+            self.assertIsNone(partial["presentation"]["worst_present_interval_ms"])
+
+            repeated = run(repeat=5)
+            self.assertEqual(repeated["repeated_timing_frames"], 1)
+            self.assertIsNone(repeated["metrics"])
+            self.assertIsNone(repeated["presentation"]["presented_fps"])
+
     def test_temporary_environment_restores_original_after_failure(self):
         class LocalShell:
             def remote(self, command, *, data=None):

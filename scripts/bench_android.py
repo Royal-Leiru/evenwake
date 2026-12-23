@@ -63,6 +63,40 @@ def timing(rows, start, end):
     }
 
 
+def repeated_timing(tsv):
+    """Frames whose host timing was written more than once, as when two captures share a file. frame_rows keeps only the last."""
+    seen, repeated = set(), set()
+    with open(tsv, errors="replace") as fh:
+        for line in fh:
+            key = tuple(line.split("\t")[:2])
+            if len(key) == 2 and key[1] in ("@t_s", "@frame_ms"):
+                if key in seen:
+                    repeated.add(key[0])
+                seen.add(key)
+    return len(repeated)
+
+
+def presentation(rows, start, end, complete):
+    """What became of the window's host frames after the game handed them over. The host writes @pres_at_ms for a frame that
+    was presented and @presented_ms -1 for one that was dropped. A frame with neither is unreported, not assumed shown."""
+    frames = [row for _, row in sorted(rows.items()) if start <= row.get("@t_s", math.nan) < end]
+    shown = [row["@pres_at_ms"] for row in frames if "@pres_at_ms" in row]
+    dropped = sum(row.get("@presented_ms", 0) < 0 for row in frames)
+    unreported = len(frames) - len(shown) - dropped
+    known = complete and not unreported and shown
+    intervals = [round(b - a, 3) for a, b in zip(shown, shown[1:])] if known else []
+    return {
+        "frames_presented": len(shown),
+        "frames_dropped": dropped,
+        "frames_unreported": unreported,
+        "presented_fps": round(len(shown) / (end - start), 2) if known else None,
+        "present_interval_p50_ms": pct(intervals, 50),
+        "present_interval_p95_ms": pct(intervals, 95),
+        "present_interval_p99_ms": pct(intervals, 99),
+        "worst_present_interval_ms": max(intervals, default=None),
+    }
+
+
 def report(tsv, log_file, shot, exit_file, offset, duration, anchor, observed=None):
     log = log_file.read_text(errors="replace") if log_file else ""
     lines = log.splitlines()
@@ -81,6 +115,9 @@ def report(tsv, log_file, shot, exit_file, offset, duration, anchor, observed=No
     start = round(origin + offset, 9) if origin is not None else None
     end = round(start + duration, 9) if start is not None else None
     result = timing(rows, start, end) if start is not None else {"metrics": None}
+    repeated = repeated_timing(tsv) if tsv else 0
+    if repeated:
+        result["metrics"] = None
     observed_frames = {}
     for frame, stamp, ms in longframes:
         if start is not None and start <= float(stamp) < end:
@@ -97,6 +134,8 @@ def report(tsv, log_file, shot, exit_file, offset, duration, anchor, observed=No
         "run_status": "failure_logged" if failures else observed or "unobserved",
         "failure_evidence": failures[:8],
         **result,
+        "repeated_timing_frames": repeated,
+        "presentation": presentation(rows, start, end, result["metrics"] is not None) if tsv and start is not None else None,
         "longframe_samples": {
             "entries": len(samples),
             "largest_logged_frame_ms": max(samples, default=None),
