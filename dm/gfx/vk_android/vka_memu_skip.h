@@ -45,6 +45,8 @@ static uint32_t *vka_memu_skip(const uint32_t *w, size_t nw, size_t *out_nw, vka
         else if (op == 23 && u32 && x[2] == u32 && x[3] == 3) v3u = x[1];
         else if (op == 32 && u32 && x[3] == u32) { if (x[2] == SK_SCWorkgroup) pwg = x[1]; else if (x[2] == SK_SCPrivate) ppriv = x[1]; }
         else if (op == 59 && x[3] == 3 && !kind[x[2]]) kind[x[2]] = SP_VERT;   // (its decorations came first)
+        else if (op == 72 && len >= 4 && (x[3] == 5271 || (len >= 5 && x[3] == 11 && x[4] == 5299))) NO("a block of per-primitive members");   // (would be read as a vertex's)
+        else if (op == 73 || op == 74 || op == 75) NO("decoration groups");
         else if (op == 71 && len >= 3 && x[1] < S.bound) {
             if (x[2] == 5271) kind[x[1]] = SP_PRIM;                              // PerPrimitiveEXT
             else if (x[2] == 11 && len >= 4) {
@@ -55,7 +57,7 @@ static uint32_t *vka_memu_skip(const uint32_t *w, size_t nw, size_t *out_nw, vka
             }
         }
     }
-    if (!ep || !S.fid[entry]) NO("no mesh entry point");
+    if (!ep || entry >= S.bound || !S.fid[entry]) NO("no mesh entry point");
     if (!lid || !S.vsc[lid] || !u32 || !tbool) NO("no invocation index, uint or bool");
     const sk_fn *f = &S.fn[S.fid[entry] - 1];
     #define OUTVAR(id) ((id) < S.bound && S.vsc[id] == 3 + 1)
@@ -65,6 +67,10 @@ static uint32_t *vka_memu_skip(const uint32_t *w, size_t nw, size_t *out_nw, vka
     size_t bar = 0;
     for (size_t i = f->body; i < f->e; i += w[i] >> 16) if ((w[i] & 0xffff) == 224) bar = i;
     if (!bar) NO("no barrier");
+    #define CV(t, ok) (w[bar + (t)] < S.bound && S.isc[w[bar + (t)]] && (ok))
+    uint32_t sem = w[bar + 3] < S.bound ? S.cval[w[bar + 3]] : 0;   // it orders lane 0's clear of the maximum too
+    if (!CV(1, S.cval[w[bar + 1]] == 2) || !CV(2, S.cval[w[bar + 2]] == 2) || !CV(3, (sem & 0x100) && (sem & 0x18))) NO("a last barrier that does not order workgroup memory");
+    #undef CV
     uint32_t stack[SP_DEPTH]; int depth = 0; size_t sync = 0, begin = 0; int want_sync = 0, open = 0;   // begin: where the next vertex's instructions may start
     for (size_t i = f->body; i < f->e;) {
         const uint32_t *x = w + i; uint32_t op = x[0] & 0xffff, len = x[0] >> 16; size_t next = i + len; int after = i > bar;

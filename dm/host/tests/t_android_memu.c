@@ -272,6 +272,13 @@ static void t_skip(void) {
     CHECK(!vka_memu_skip(MEMU_TASK, sizeof MEMU_TASK / 4, &n, &st) && st.refused, "a task module: left as it came");
     static uint32_t w[N]; memcpy(w, MEMU_MESH_COPY, sizeof w); size_t last = 0;
     for (size_t i = 5; i < N; i += w[i] >> 16) if ((w[i] & 0xffff) == 224) last = i;
+    uint32_t sem = w[last + 3]; w[last + 3] = w[last + 1];   // (a semantics of 2: no workgroup memory made visible)
+    CHECK(!vka_memu_skip(w, N, &n, &st) && st.refused, "a last barrier that does not order workgroup memory: left as it came");
+    w[last + 3] = sem; CHECK((o = vka_memu_skip(w, N, &n, &st)) != NULL, "and taken with its own semantics"); free(o);
+    size_t mem = 0; for (size_t i = 5; i < N && !mem; i += w[i] >> 16) if ((w[i] & 0xffff) == 72) mem = i;
+    uint32_t deco = w[mem + 3]; w[mem + 3] = 5271;            // OpMemberDecorate PerPrimitiveEXT
+    CHECK(!vka_memu_skip(w, N, &n, &st) && st.refused, "a block of per-primitive members: left as it came");
+    w[mem + 3] = deco;
     for (int k = 0; k < 4; k++) w[last + (size_t)k] = 1u << 16;   // four OpNops
     CHECK(!vka_memu_skip(w, N, &n, &st) && st.refused, "no barrier between the program and its copies: left as it came");
     CHECK(!vka_memu_skip(w, 3, &n, &st) && st.refused, "not SPIR-V");
