@@ -40,6 +40,7 @@
     X(DM_LSFG_NPU,                0, restart, present, "", 0, "1 requests Hexagon motion estimation for LSFG performance mode (default 0)") \
     X(DM_LSFG_NPU_ASYNC,          0, restart, present, "", 0, "1 overlaps Hexagon motion with game work and skips late generated frames (default 0)") \
     X(DM_LSFG_NPU_SHARED,         0, restart, present, "", 0, "1 requests direct DMA-BUF transfers for asynchronous Hexagon motion (default 0)") \
+    X(DM_LSFG_STEADY,            1, live, present, "", 0, "0: frame generation asks for a game frame's first image at once and for the next from when that was done, not on one timeline of the panel's refreshes") \
     X(DM_LSFG_PACE_GAME,         1, live, present, "", 0, "0: frame generation paces by the present thread's clock and chains each game frame's first image on the one before (as before upstream #604)") \
     X(DM_LSFG_PCACHE,            1, restart, present, "", 0, "0: frame generation keeps no pipeline cache file (<DM_TEMP or HOME>/lsfg-<driver>.vkpc, its own beside the...") \
     X(DM_LSFG_QUALITY,           VKS_AT_USE, live, present, "", 0, "1 / 0: frame generation's quality shader set (lsfg-vk's v3.1: twice the channels in its motion passes: about...") \

@@ -8,6 +8,7 @@
 // 120 Hz one); the window also gets the game's frame rate (ANativeWindow_setFrameRate), so the system may run the panel at it. The same extension gives the presented times
 // hle_nvn.c's frame statistics read (mtl_presented_time)
 #if defined(__ANDROID__)
+#include "vka_fgpace.h"
 #include "vka.h"
 #include "vka_mlfg.h"
 #include <stdio.h>
@@ -71,6 +72,8 @@ static VkImage g_simg[MAXIMG]; static VkSemaphore g_sdone[MAXIMG]; static uint32
 static struct { VkCommandBuffer cb; VkFence fence; VkSemaphore acq; vka_img *held; int used; } g_fr[NFRAME];
 static VkCommandPool g_ppool; static unsigned g_fi;
 static uint64_t g_refresh_ns, g_last_desired, g_drawable_ns;
+static uint64_t g_vsync;   // a refresh of the panel, the latest an image was shown at (timing_poll)
+static fgpace g_fgpace = {.worst = -1e18, .since = 1 << 20};   // frame generation's timeline (present thread)
 static int g_recreate;
 static struct { uint64_t n; double t; } g_pres[PRING];
 static struct { uint64_t n, ns; } g_filled[PRING];   // when each ticket's frame had every submission handed to the queue (vka_present_fill), for the latency line (timing_poll)
@@ -739,7 +742,7 @@ static int swap_create(void) {
     }
     g_refresh_ns = 0;
     if (V.display_timing && vk.vkGetRefreshCycleDurationGOOGLE) { VkRefreshCycleDurationGOOGLE rc; if (!vk.vkGetRefreshCycleDurationGOOGLE(V.dev, sw, &rc)) g_refresh_ns = rc.refreshDuration; }
-    g_last_desired = 0; g_recreate = 0;
+    g_last_desired = 0; g_recreate = 0; g_vsync = 0; fgpace_reset(&g_fgpace);
     g_refresh_n = 0;
     VLOGQ(present, "swapchain %ux%u, %u images, format %d, FIFO, transform %#x (surface %#x%s), refresh %.2f Hz%s", ext.width, ext.height, g_nimg, pick.format, pre, caps.currentTransform,
          rot_rotates(pre) ? ": pre-rotated" : rot_rotates(caps.currentTransform) ? ": the compositor rotates" : "", g_refresh_ns ? 1e9 / g_refresh_ns : 0.0,
@@ -769,7 +772,7 @@ static void window_take(void) {   // g_pmu held
 }
 
 // ---------- The present queue ----------
-typedef struct { tex_t t; double period; int crop[4], has_crop; uint64_t ticket, fence; vka_img *window, *src; double hold; int fit_w, fit_h, first; } pq_item;   // src, hold: a generated frame (vka_framegen.c); fit_w, fit_h: the size it is placed by (its game frame's crop), 0 = its own; first: a game frame's first image
+typedef struct { tex_t t; double period; int crop[4], has_crop; uint64_t ticket, fence; vka_img *window, *src; double hold; int fit_w, fit_h, first, second, timeline; double game; } pq_item;   // src, hold: a generated frame (vka_framegen.c); fit_w, fit_h: the size it is placed by (its game frame's crop), 0 = its own; first: a game frame's first image
 static pq_item g_pq[PQ];
 static uint64_t g_pq_in, g_pq_read, g_pq_done, g_pq_fill;   // tickets: reserved, taken by the present thread, shown; filled (a ticket is reserved by the game's present, filled when the replay reaches it: vka_worker.c)
 
@@ -778,7 +781,7 @@ static void timing_poll(void) {
     if (!V.display_timing || !g_swap || !vk.vkGetPastPresentationTimingGOOGLE) return;
     VkPastPresentationTimingGOOGLE pt[16]; uint32_t n = 16;
     if (vk.vkGetPastPresentationTimingGOOGLE(V.dev, g_swap, &n, pt) < 0) return;
-    for (uint32_t i = 0; i < n; i++) pres_note(pt[i].presentID, pt[i].actualPresentTime / 1e9);
+    for (uint32_t i = 0; i < n; i++) { pres_note(pt[i].presentID, pt[i].actualPresentTime / 1e9); if (pt[i].actualPresentTime > g_vsync) g_vsync = pt[i].actualPresentTime; }
     // Every 300 game frames: from the moment a frame's last submission was handed to the queue to its first refresh on screen (the host's share of the input latency)
     static double lat[300]; static int nl;
     for (uint32_t i = 0; i < n; i++) {
@@ -786,7 +789,7 @@ static void timing_poll(void) {
         lat[nl++] = (pt[i].actualPresentTime - g_filled[id % PRING].ns) / 1e6;
         if (nl == 300) {
             for (int a = 1; a < nl; a++) for (int b = a; b > 0 && lat[b - 1] > lat[b]; b--) { double x = lat[b]; lat[b] = lat[b - 1]; lat[b - 1] = x; }
-            VLOG("present latency: last submission to screen p50/p90 %.1f/%.1f ms over %d frames (DM_VK_PRESENT_ORDER=%d)", lat[150], lat[270], nl, (int)VKA_ENV("DM_VK_PRESENT_ORDER", 1));
+            VLOG("present latency: last submission to screen p50/p90 %.1f/%.1f ms over %d frames (DM_VK_PRESENT_ORDER=%d); frame generation's timeline moved later %u times, earlier %u", lat[150], lat[270], nl, (int)VKA_ENV("DM_VK_PRESENT_ORDER", 1), g_fgpace.moved_later, g_fgpace.moved_earlier);
             nl = 0;
         }
     }
@@ -1061,6 +1064,7 @@ static int present_one(const pq_item *it, int generated) {
         // An image that follows another of the same game frame is timed from when that one could be shown: the frame's end on the GPU, which this present waits for either way
         if (g_fg_on && !it->first && g_prev_copy && !vka_hung() && vk.vkWaitForFences(V.dev, 1, &g_prev_copy, VK_TRUE, 100000000ull) == VK_SUCCESS) {
             uint64_t now = now_ns(); if (g_last_desired && g_last_desired < now) g_last_desired = now;
+            if (it->second && g_refresh_ns) fgpace_done(&g_fgpace, (double)now, (double)g_refresh_ns);
         }
     }
     if (!r) {
@@ -1079,8 +1083,11 @@ static int present_one(const pq_item *it, int generated) {
             // made the images, learned from the shown times, fed on itself: a late present thread learned a longer delay, 26 images a second or 180 ms on Orbitals)
             if (g_fg_on && it->first && g_last_desired && want > now + period && VKA_ENV("DM_LSFG_PACE_GAME", 1))
                 want = now + period > g_last_desired + g_refresh_ns ? now + period : g_last_desired + g_refresh_ns;
+            // On one timeline of the panel's refreshes instead (DM_LSFG_STEADY, live, on; vka_fgpace.h): the two above ask for a game frame's first image before the GPU has made it
+            if (g_fg_on && it->timeline) want = (uint64_t)fgpace_next(&g_fgpace, it->first, (double)period, it->game * 1e9, (double)now, (double)g_vsync, (double)g_refresh_ns);
             g_last_desired = want; want -= g_refresh_ns / 2;
         } else g_last_desired = 0;
+        if (!it->timeline) g_fgpace.t = 0;
         VkPresentTimeGOOGLE pt = {(uint32_t)it->ticket, want};
         VkPresentTimesInfoGOOGLE ptv = {VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, .swapchainCount = 1, .pTimes = &pt};
         VkPresentInfoKHR pi = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, .pNext = V.display_timing ? &ptv : NULL, .waitSemaphoreCount = 1, .pWaitSemaphores = &g_sdone[idx], .swapchainCount = 1, .pSwapchains = &g_swap, .pImageIndices = &idx};
@@ -1173,13 +1180,14 @@ static void *present_main(void *arg) {
         // The generated image is presented only after its source frame reaches the timeline.
         // With DM_VK_PRESENT_ORDER the queue's order gives that (every submission of the frame is on it, and the generated image's copy comes after them), without holding this thread
         uint64_t gen_fence = ng && VKA_ENV("DM_LSFG_GEN_PREWAIT", !(it.fence && present_order(it.fence))) ? it.fence : 0;
-        for (int g = 0; g < ng; g++) { pq_item gi = it; gi.src = gen[g]; gi.fit_w = it.has_crop && it.crop[2] > 0 && it.crop[3] > 0 ? it.crop[2] : (int)it.t.d.width; gi.fit_h = it.has_crop && it.crop[2] > 0 && it.crop[3] > 0 ? it.crop[3] : (int)it.t.d.height; gi.has_crop = 0; gi.ticket = 0; gi.fence = gen_fence; gi.hold = hold; gi.first = !g; present_one(&gi, 1); }
+        int steady = ng > 0 && V.display_timing && VKA_ENV("DM_LSFG_STEADY", 1);
+        for (int g = 0; g < ng; g++) { pq_item gi = it; gi.src = gen[g]; gi.fit_w = it.has_crop && it.crop[2] > 0 && it.crop[3] > 0 ? it.crop[2] : (int)it.t.d.width; gi.fit_h = it.has_crop && it.crop[2] > 0 && it.crop[3] > 0 ? it.crop[3] : (int)it.t.d.height; gi.has_crop = 0; gi.ticket = 0; gi.fence = gen_fence; gi.hold = hold; gi.first = !g; gi.second = g == 1; gi.timeline = steady; gi.game = hold * (ng + 1); present_one(&gi, 1); }
         if (snapshot) {
             vka_tex_drop(it.window);
             it.window = snapshot;
             it.has_crop = 0;  // the input copy already applied the crop
         }
-        it.first = !ng; st2 = now_ns();
+        it.first = !ng; it.second = ng == 1; it.timeline = steady; it.game = hold * (ng + 1); st2 = now_ns();
         it.hold = ng ? hold : game_period;
         int shown = present_one(&it, 0);
         stage_note(g_filled[it.ticket % PRING].n == it.ticket ? g_filled[it.ticket % PRING].ns : 0, st0, st1, st2, now_ns());

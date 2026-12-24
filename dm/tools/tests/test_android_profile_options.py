@@ -25,7 +25,7 @@ public final class BuildConfig {
 class OptionTsv(unittest.TestCase):
     def test_oot_options_in_game_tsv(self):
         rows = [line.split('\t') for line in OOT_TSV.read_text(encoding='utf-8').splitlines() if line.startswith('option\t')]
-        self.assertEqual(len(rows), 28)   # (Textures in storage removed 2026-12-08: the default for every game now)
+        self.assertEqual(len(rows), 29)   # (Textures in storage removed 2026-12-08: the default for every game now)
         occ = next(r for r in rows if r[1] == 'DM_VK_OCCLUSION')
         self.assertIn('value=0', occ[4:])   # on writes 0: samples-passed reports not counted (Turnip recommendation)
         envs = [r[1].strip() for r in rows]
@@ -43,7 +43,7 @@ class OptionTsv(unittest.TestCase):
         self.assertIn('live', cave)
         self.assertNotIn('restart', cave)
         self.assertEqual([r[1] for r in rows if 'live' in ' '.join(r[4:]).split()], ['DM_VK_OQ_SPLIT_PASS', 'DM_VK_PUSH_DELTA', 'DM_VK_OOT_LIGHT_ATLAS_PREFETCH', 'DM_OOT_SHADOW_RANGE',
-                         'DM_OOT_SHADOW_CASCADES', 'DM_OOT_TURF_DENSITY', 'DM_OOT_FOLIAGE_DISTANCE', 'DM_OOT_CUBE_EVERY', 'DM_VK_INSTANCE'])
+                         'DM_OOT_SHADOW_CASCADES', 'DM_OOT_TURF_DENSITY', 'DM_OOT_FOLIAGE_DISTANCE', 'DM_OOT_CUBE_EVERY', 'DM_VK_TS_GAIN', 'DM_VK_INSTANCE'])
         raw = next(r for r in rows if r[1] == 'DM_VK_RAWLOAD')
         self.assertIn('value=2', ' '.join(raw[4:]).split())   # direct loads with DM_VK_GIDENT; the host takes 1 where that is not active
         self.assertIn('restart', ' '.join(next(r for r in rows if r[1] == 'DM_VK_GIDENT')[4:]).split())
