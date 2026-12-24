@@ -743,4 +743,26 @@ JNIEXPORT jstring JNICALL Java_dev_nxnative_android_Native_prepareStatus(JNIEnv 
     if (nxhost_pso_prepare_status) nxhost_pso_prepare_status(buf, sizeof buf);
     return (*env)->NewStringUTF(env, buf);
 }
+// The bottom screen (BottomScreen.java): Ocarina of Time's game data and area map, read only (dm/host/android/oot_bottom.c, oot_map.cpp); absent in the other games' hosts
+#pragma weak nxhost_bottom_status
+#pragma weak nxhost_bottom_map_serial
+#pragma weak nxhost_bottom_map
+int nxhost_bottom_status(int *out, int n), nxhost_bottom_map_serial(void);
+uint32_t *nxhost_bottom_map(int *w, int *h);   // ARGB, the caller frees it
+JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_bottomStatus(JNIEnv *env, jclass cls, jintArray out) {
+    (void)cls; if (!nxhost_bottom_status || !out) return 0;
+    jint v[32]; int n = (*env)->GetArrayLength(env, out); if (n > 32) n = 32;
+    for (int i = 0; i < n; i++) v[i] = -1;
+    int r = nxhost_bottom_status(v, n);
+    if (r > 0) (*env)->SetIntArrayRegion(env, out, 0, n, v);
+    return r;
+}
+JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_bottomMapSerial(JNIEnv *env, jclass cls) { (void)env; (void)cls; return nxhost_bottom_map_serial ? nxhost_bottom_map_serial() : 0; }
+JNIEXPORT jintArray JNICALL Java_dev_nxnative_android_Native_bottomMap(JNIEnv *env, jclass cls) {
+    (void)cls; if (!nxhost_bottom_map) return NULL;
+    int wh[2] = {0, 0}; uint32_t *px = nxhost_bottom_map(&wh[0], &wh[1]); if (!px) return NULL;
+    jintArray a = (*env)->NewIntArray(env, 2 + wh[0] * wh[1]);
+    if (a) { (*env)->SetIntArrayRegion(env, a, 0, 2, wh); (*env)->SetIntArrayRegion(env, a, 2, wh[0] * wh[1], (const jint *)px); }
+    free(px); return a;
+}
 JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_prepareSkip(JNIEnv *env, jclass cls) { (void)env; (void)cls; if (nxhost_pso_prepare_skip) nxhost_pso_prepare_skip(); }

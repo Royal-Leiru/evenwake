@@ -115,6 +115,9 @@ final class Prefs {
     static void companionMode(Context c, String id, int mode) {
         of(c).edit().putInt(gameKey("companion_screen", id), mode).commit();
     }
+    /** Evenwake's bottom screen (BottomScreen): on for every game until the player turns it off; off, the lower screen shows the choice below as before */
+    static boolean bottomScreen(Context c) { return of(c).getBoolean("bottom_screen", true); }
+    static void bottomScreen(Context c, boolean on) { of(c).edit().putBoolean("bottom_screen", on).commit(); }
     static int lowerScreen(Context c) {
         int mode = of(c).getInt("lower_screen", LOWER_STATS);
         return mode >= LOWER_STATS && mode <= LOWER_OFF ? mode : LOWER_STATS;

@@ -315,6 +315,10 @@ final class SidePanel extends FrameLayout {
             if (ga.paused()) menuRow(R.drawable.ic_play, Tx.s(R.string.game_resume_the_game), -1, () -> { close(); ga.unpause(); });
             else menuRow(R.drawable.ic_pause, Tx.s(R.string.game_pause_the_game), -1, () -> { close(); ga.pause(); });
         }
+        if (ga != null && ThorLowerScreen.presentationDisplay(act) != null) {   // Evenwake's bottom screen, on or off at once
+            boolean on = Prefs.bottomScreen(act);
+            menuRow(R.drawable.ic_display, Tx.s(R.string.bottom_title) + " \u00b7 " + Tx.s(on ? R.string.game_on : R.string.game_off), -1, () -> { Prefs.bottomScreen(act, !on); ThorLowerScreen.bottomChanged(ga); close(); });
+        }
         String[] names = Tx.arr(R.array.arr_panel_tabs);
         for (int i = 0; i < TAB_NAMES.length; i++) { int k = i; menuRow(TAB_ICONS[i], names[i], k, () -> showPage(k)); }
         menuRow(R.drawable.ic_exit, Tx.s(R.string.game_stop_the_game), -1, this::stopDialog);

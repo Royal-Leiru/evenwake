@@ -25,7 +25,7 @@ def nxLive = providers.gradleProperty('nxLive').getOrElse('false') == 'true'
 // -PnxEvenwake=true builds Evenwake's public release (dev.nxnative.android.evenwake; give -PnxApp=evenwake -PnxLabel=Evenwake too): the play app's behaviour, not debuggable. It is
 // signed with the builder's own key (the environment's NX_SIGN_STORE, NX_SIGN_ALIAS, NX_SIGN_PASS, else the Android debug key of ANDROID_USER_HOME); no update check
 def nxEvenwake = providers.gradleProperty('nxEvenwake').getOrElse('false') == 'true'
-if (nxEvenwake && providers.gradleProperty('nxApp').getOrElse('') != 'evenwake') throw new GradleException('nxEvenwake needs -PnxApp=evenwake')
+if (nxEvenwake && !(providers.gradleProperty('nxApp').getOrElse('') in ['evenwake', 'evenwakedual'])) throw new GradleException('nxEvenwake needs -PnxApp=evenwake (or evenwakedual, the second-screen trial beside it)')
 def thorDriverPath = providers.gradleProperty('nxThorDriver').orElse(providers.environmentVariable('NX_THOR_DRIVER')).getOrNull()
 if (nxLive && !thorDriverPath) throw new GradleException('Set nxThorDriver or NX_THOR_DRIVER to the pinned Turnip zip in ASTERWAKE.md')
 if (thorDriverPath && !file(thorDriverPath).isFile()) throw new GradleException('The requested Thor driver archive is missing.')

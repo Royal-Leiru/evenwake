@@ -945,6 +945,7 @@ public final class MainActivity extends Activity {
                 .toggle(this, Prefs.overlay(this), (b, on) -> { Prefs.overlay(this, on); refreshSettings(); });
         play.addView(overlayRow.view);
         if (ThorLowerScreen.presentationDisplay(this) != null) {
+            play.addView(new Ui.Setting(this, "\uD83D\uDDFA\uFE0F", Tx.s(R.string.bottom_title), null).toggle(this, Prefs.bottomScreen(this), (b, on) -> Prefs.bottomScreen(this, on)).note(Tx.s(R.string.bottom_note)).view);
             String[] choices = Tx.arr(R.array.arr_lower_screen);
             String title = Tx.s(R.string.settings_lower_screen);
             Ui.Setting row = new Ui.Setting(this, "🖥️", title, null).chevron(this).value(choices[Prefs.lowerScreen(this)]);

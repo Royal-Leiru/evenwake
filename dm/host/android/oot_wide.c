@@ -211,10 +211,11 @@ static void thumb(uint64_t *r) {
 }
 
 // The gate number's upper bits (param): the site kind from bit 5 (0 camera, 1 HUD, 2 movie, 3 save picture, 4 model LOD: the scene manager in the register of bits 0-4), the register of a camera site in bits 0-4 (patches.py)
+void oot_bottom_camera(const uint64_t *r);   // oot_bottom.c: the camera update's registers, for the bottom screen's map
 static void oot_wide_gate(uint64_t *r, int param) {
     if (param < 0) return;
     switch (param >> 5) {
-    case 0: if ((param & 31) <= 28) fix(r[param & 31]); break;
+    case 0: if ((param & 31) == 20) oot_bottom_camera(r); if ((param & 31) <= 28) fix(r[param & 31]); break;
     case 1: hud(r); break;
     case 2: movie(r); break;
     case 3: thumb(r); break;

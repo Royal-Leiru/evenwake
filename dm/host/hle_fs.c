@@ -1498,6 +1498,30 @@ static const uint8_t *zs_dictionary(const char *path, unsigned id, size_t *n, ui
     }
     return NULL;
 }
+// A .zs file of the game's mount decompressed (its dictionary from the game's own ZsDic pack), for the bottom screen's map (android/oot_map.cpp); the caller frees it, NULL: not there or damaged
+uint8_t *dm_fs_zs(const char *path, size_t *n) {
+    int was = g_labels_busy; g_labels_busy = 1; *n = 0;
+    size_t zn = 0, dcn = 0, dn = 0; uint8_t *z = rom_whole(path, &zn), *a = NULL, *own = NULL; ZSTD_DCtx *dx = NULL;
+    unsigned long long an = z ? ZSTD_getFrameContentSize(z, zn) : 0;
+    if (z && an && an < (256ull << 20) && (a = malloc((size_t)an)) && (dx = ZSTD_createDCtx())) {
+        unsigned did = ZSTD_getDictID_fromFrame(z, zn); const uint8_t *dc = did ? zs_dictionary("content:/Pack/x", did, &dcn, &own) : NULL;
+        if (!did || dc) dn = ZSTD_decompress_usingDict(dx, a, (size_t)an, z, zn, dc, dcn);
+    }
+    if (dx) ZSTD_freeDCtx(dx);
+    free(z); free(own); g_labels_busy = was;
+    if (!a || ZSTD_isError(dn) || !dn || dn != an) { free(a); return NULL; }
+    *n = dn; return a;
+}
+// The files of the game's image mounts whose path holds a word, to the log (a developer's look at a game: DM_OOT_BOTTOM_PROBE)
+static void fs_names(const romfs_img *m, uint64_t k, char *p, size_t at, const char *word, int *left) {
+    for (uint64_t i = m->e[k].a, e = i + m->e[k].b; i < e && *left > 0; i++) {
+        const img_ent *x = &m->e[i]; if (at + x->nlen + 2 > 512) continue;
+        p[at] = '/'; memcpy(p + at + 1, m->names + x->name, x->nlen); size_t to = at + 1 + x->nlen; p[to] = 0;
+        if (!x->type) fs_names(m, i, p, to, word, left);
+        else if (strcasestr(p, word)) { LOG("fs name: %s", p); (*left)--; }
+    }
+}
+void dm_fs_names(const char *word, int most) { char p[512]; for (int i = 0; i < g_nmnt; i++) if (g_mnt[i].img) { p[0] = 0; fs_names(g_mnt[i].img, 0, p, 0, word, &most); } }
 // Ocarina of Time's grass density (oot_turf.c, DM_OOT_TURF_DENSITY): its foliage archive is patched and served the same way
 int oot_turf_wants(const char *path) __attribute__((weak)), oot_turf_patch(const char *path, uint8_t *a, size_t an) __attribute__((weak));
 static int labels_open(const char *path, int mode) {

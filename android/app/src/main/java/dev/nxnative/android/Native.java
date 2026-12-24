@@ -230,4 +230,9 @@ final class Native {
     static native String prepareStatus();
     /** Ends the boot hold: the game goes on and the rest of the pipelines are made beside it (vka_pso.c nxhost_pso_prepare_skip; nothing from a host without it) */
     static native void prepareSkip();
+    /** The game data the bottom screen shows (dm/host/android/oot_bottom.c): fills out in BottomScreen's order; 1 when the running game is one the host can read and a save is loaded, else 0 */
+    static native int bottomStatus(int[] out);
+    /** The area's map picture the host has: a number that changes with the area, 0 none; and the picture itself, {width, height, ARGB...}, null when it cannot be made */
+    static native int bottomMapSerial();
+    static native int[] bottomMap();
 }

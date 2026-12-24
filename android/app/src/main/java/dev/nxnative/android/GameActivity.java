@@ -324,6 +324,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private static String runDriverLine;
     private FrameLayout rootView;
     private SurfaceView thorGameSurface;
+    /** The game's picture, for the bottom screen's enlarged part (BottomScreen); null on a device with one screen */
+    SurfaceView gameSurface() { return thorGameSurface; }
     private long lastWindowPresent = -1, nextWindowSample;
     private void refreshThorWindow() {
         if (thorGameSurface == null) return;
@@ -1930,7 +1932,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      */
     private void lowerScreen() {
         if (ThorLowerScreen.supported()
-                && (Prefs.of(this).getBoolean(Prefs.gameKey("quiet_lower_screen", titleId()), true) || Companion.wanted(this, titleId()))) {   // (the companion's page is in the cover)
+                && (Prefs.of(this).getBoolean(Prefs.gameKey("quiet_lower_screen", titleId()), true) || Prefs.bottomScreen(this) || Companion.wanted(this, titleId()))) {   // (the companion's page is in the cover)
             ThorLowerScreen.showFor(this);
         }
     }

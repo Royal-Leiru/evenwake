@@ -46,6 +46,7 @@ public final class ThorLowerScreen extends Activity {
     private boolean devicePending, coverReady;
     private ImageView art;
     private CompanionPage companion;
+    private BottomScreen bottom;
     private LowerApps apps;   // open over the page
     private float[] rate;
     private boolean hadFrames, resetCpu;
@@ -134,6 +135,21 @@ public final class ThorLowerScreen extends Activity {
         if (lower != null && lower.stats != null) lower.stats.applyItems();
     }
 
+    /** The bottom screen turned on or off while the game runs (the in-game menu, or its own Off button): the page changes in place */
+    static void bottomChanged(GameActivity owner) {
+        ThorLowerScreen l = lower;
+        if (l == null) { showFor(owner); return; }
+        if (game != owner || l.companion != null) return;
+        l.hideApps();
+        l.ui.removeCallbacks(l.sample);
+        if (l.worker != null) { l.worker.getLooper().quit(); l.worker = null; }
+        if (l.bottom != null) { l.bottom.stop(); l.bottom = null; }
+        l.stats = null; l.art = null; l.owner = null; l.coverReady = false;
+        if (!Prefs.bottomScreen(l) && !Prefs.of(l).getBoolean(Prefs.gameKey("quiet_lower_screen", owner.titleId()), true)) { release(owner); return; }
+        l.showMode(Prefs.lowerScreen(l));
+        l.startWorker();
+    }
+
     /** No cover: its destroy is done, and its window with it (ActivityThread removes the window in the same message, after onDestroy clears lower) */
     static boolean coverGone() { return lower == null; }
 
@@ -172,6 +188,16 @@ public final class ThorLowerScreen extends Activity {
     }
 
     private void showMode(int mode) {
+        if (game != null && Prefs.bottomScreen(this) && game.gameSurface() != null) {
+            GameActivity g = game;
+            bottom = new BottomScreen(this, g.gameSurface(), g.titleId(), new BottomScreen.Host() {
+                @Override public void off() { Prefs.bottomScreen(ThorLowerScreen.this, false); bottomChanged(g); }
+                @Override public void apps() { showApps(); }
+            });
+            setContentView(bottom);
+            if (resumed) bottom.start();
+            return;
+        }
         if (mode == Prefs.LOWER_OFF) {
             View black = new View(this);
             black.setBackgroundColor(android.graphics.Color.BLACK);
@@ -236,6 +262,7 @@ public final class ThorLowerScreen extends Activity {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        if (bottom != null) bottom.start();
         startWorker();
     }
 
@@ -270,6 +297,7 @@ public final class ThorLowerScreen extends Activity {
     @Override protected void onPause() {
         pausedAt = SystemClock.uptimeMillis();
         stopWorker();
+        if (bottom != null) bottom.stop();
         hideApps();   // one was opened
         super.onPause();
     }
@@ -406,6 +434,7 @@ public final class ThorLowerScreen extends Activity {
 
     @Override protected void onDestroy() {
         stopWorker();
+        if (bottom != null) bottom.stop();
         if (lower == this) lower = null;
         super.onDestroy();
     }
