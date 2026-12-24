@@ -765,4 +765,11 @@ JNIEXPORT jintArray JNICALL Java_dev_nxnative_android_Native_bottomMap(JNIEnv *e
     if (a) { (*env)->SetIntArrayRegion(env, a, 0, 2, wh); (*env)->SetIntArrayRegion(env, a, 2, wh[0] * wh[1], (const jint *)px); }
     free(px); return a;
 }
+#pragma weak nxhost_pane
+int nxhost_pane(float x, float y, float w, float h, int most_w, int most_h, int rate, void *px);   // dm/gfx/vk_android/vka_pane.c
+JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_pane(JNIEnv *env, jclass cls, jfloat x, jfloat y, jfloat w, jfloat h, jint mw, jint mh, jint rate, jobject buf) {
+    (void)cls; if (!nxhost_pane) return 0;
+    void *p = buf ? (*env)->GetDirectBufferAddress(env, buf) : NULL; if (p && (mw < 0 || mh < 0 || (*env)->GetDirectBufferCapacity(env, buf) < (jlong)mw * mh * 4)) p = NULL;
+    return nxhost_pane(x, y, w, h, mw, mh, rate, p);
+}
 JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_prepareSkip(JNIEnv *env, jclass cls) { (void)env; (void)cls; if (nxhost_pso_prepare_skip) nxhost_pso_prepare_skip(); }

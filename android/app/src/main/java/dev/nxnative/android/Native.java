@@ -234,5 +234,8 @@ final class Native {
     static native int bottomStatus(int[] out);
     /** The area's map picture the host has: a number that changes with the area, 0 none; and the picture itself, {width, height, ARGB...}, null when it cannot be made */
     static native int bottomMapSerial();
+    /** A part of the running picture for the bottom screen (dm/gfx/vk_android/vka_pane.c): the part as shares of the picture, the most pixels, pictures a second (0 stops them);
+     *  the newest picture's R, G, B, A bytes go into out (direct, mostW * mostH * 4). Returns width << 16 | height, or 0 when there is no new one */
+    static native int pane(float x, float y, float w, float h, int mostW, int mostH, int rate, java.nio.ByteBuffer out);
     static native int[] bottomMap();
 }

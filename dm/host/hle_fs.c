@@ -1169,9 +1169,11 @@ static int64_t img_serve(mount_t *m, int64_t k, const char *path) {
 }
 // Xbox button labels (DM_XBOX_LABELS=1, below h_fs_GetFileOpenMode): a font archive the game opens is served patched from memory; -1 when it is not one or the patch did not apply
 static int labels_open(const char *path, int mode);
+void oot_bottom_opened(const char *path) __attribute__((weak));   // dm/host/android/oot_bottom.c: the area the game loads
 HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Result, h_fs_OpenFile, uint64_t *out, const char *path, int mode) { dm_thread_service_request();
     pthread_once(&g_fslog_once, fslog_init);
     int mi; int64_t k; uint64_t fst0 = now_ns();
+    if (oot_bottom_opened) oot_bottom_opened(path);
     { int lf = labels_open(path, mode); if (lf >= 0) { g_fmode[lf] = (uint8_t)mode; *out = FH_OUT(lf); return RES_OK; } }
     if (img_path(path, &mi, &k)) {
         if (k < 0) return err_res("open", path);
@@ -1503,6 +1505,7 @@ uint8_t *dm_fs_zs(const char *path, size_t *n) {
     int was = g_labels_busy; g_labels_busy = 1; *n = 0;
     size_t zn = 0, dcn = 0, dn = 0; uint8_t *z = rom_whole(path, &zn), *a = NULL, *own = NULL; ZSTD_DCtx *dx = NULL;
     unsigned long long an = z ? ZSTD_getFrameContentSize(z, zn) : 0;
+    if (z && zn > 4 && memcmp(z, "\x28\xb5\x2f\xfd", 4)) { free(own); g_labels_busy = was; *n = zn; return z; }   // not compressed
     if (z && an && an < (256ull << 20) && (a = malloc((size_t)an)) && (dx = ZSTD_createDCtx())) {
         unsigned did = ZSTD_getDictID_fromFrame(z, zn); const uint8_t *dc = did ? zs_dictionary("content:/Pack/x", did, &dcn, &own) : NULL;
         if (!did || dc) dn = ZSTD_decompress_usingDict(dx, a, (size_t)an, z, zn, dc, dcn);

@@ -15,7 +15,6 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
-import android.view.PixelCopy;
 import android.view.ScaleGestureDetector;
 import android.view.SurfaceView;
 import android.view.View;
@@ -57,7 +56,8 @@ final class BottomScreen extends View {
     // the live part: its centre and width as shares of the running picture (the height follows the panel's shape)
     private volatile float cx, cy, cw;
     private Bitmap shown, spare;
-    private boolean copying, liveLost;
+    private boolean asked;   // the worker's: the host makes pictures of the part
+    private static final float MOST = 620;   // the live picture's longer side in pixels at most (vka_pane.c: 640)
     private final int[] status = new int[S_N], seen = new int[S_N];
     private boolean known, seenKnown;
     private volatile float fps, presented;
@@ -83,7 +83,7 @@ final class BottomScreen extends View {
     /** Where a game keeps its own minimap: centre x, centre y and width, as shares of the picture; the whole picture where it has none */
     private static float[] part(String id) {
         switch (id) {
-            case "0400486024DEC000": return new float[] {0.879f, 0.842f, 0.235f};   // Ocarina of Time: bottom right
+            case "0400486024DEC000": return new float[] {0.862f, 0.862f, 0.25f};   // Ocarina of Time: bottom right
             case "0400C3F00006E000": return new float[] {0.85f, 0.66f, 0.30f};      // Mario Kart World: right side
             default: return new float[] {0.5f, 0.5f, 1f};
         }
@@ -104,38 +104,39 @@ final class BottomScreen extends View {
         worker.removeCallbacksAndMessages(null);
         thread.quitSafely();
         thread = null; worker = null;
-        copying = false;
+        Native.pane(0, 0, 0, 0, 0, 0, 0, null); asked = false;
     }
 
     private void again(Handler h, Runnable r, long ms) { if (h != null && h == worker) h.postDelayed(r, ms); }
 
+    private java.nio.ByteBuffer pixels;
+    private int mostW, mostH;
     private final Runnable copy = new Runnable() {
         @Override public void run() {
             Handler h = worker;
             again(h, this, COPY_MS);
-            if (h == null || copying || (tab != LIVE && !(tab == MAP && area == null)) || panel.isEmpty() || !game.getHolder().getSurface().isValid()) return;
-            Rect whole = game.getHolder().getSurfaceFrame(), src = source(whole);
-            if (src.width() < 8 || src.height() < 8) return;
-            Bitmap b = spare;
-            if (b == null || b.getWidth() != src.width() || b.getHeight() != src.height()) b = Bitmap.createBitmap(src.width(), src.height(), Bitmap.Config.ARGB_8888);
+            boolean wanted = tab == LIVE || (tab == MAP && area == null);
+            if (h == null || !wanted || panel.isEmpty()) { if (asked) { asked = false; Native.pane(0, 0, 0, 0, 0, 0, 0, null); } return; }
+            if (pixels == null) { float k = MOST / Math.max(panel.width(), panel.height()); mostW = (int) (panel.width() * k); mostH = (int) (panel.height() * k); pixels = java.nio.ByteBuffer.allocateDirect(mostW * mostH * 4); }
+            RectF p = source(game.getWidth(), game.getHeight());
+            asked = true;
+            int got = Native.pane(p.left, p.top, p.width(), p.height(), mostW, mostH, 1000 / COPY_MS, pixels);
+            if (got == 0) return;
+            int w = got >> 16, hh = got & 0xffff;
+            Bitmap b; synchronized (BottomScreen.this) { b = spare; spare = null; }
+            if (b == null || b.getWidth() != w || b.getHeight() != hh) b = Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888);
+            pixels.rewind(); b.copyPixelsFromBuffer(pixels);
             Bitmap to = b;
-            copying = true;
-            try {
-                PixelCopy.request(game, src, to, r -> {
-                    copying = false;
-                    if (r != PixelCopy.SUCCESS) { if (!liveLost) { liveLost = true; Native.note("bottom screen: the picture could not be read (" + r + ")"); } return; }
-                    ui.post(() -> { spare = shown; shown = to; invalidate(); });
-                }, h);
-            } catch (IllegalArgumentException e) { copying = false; }   // the surface went away in between
+            ui.post(() -> { synchronized (BottomScreen.this) { spare = shown; shown = to; } invalidate(); });
         }
     };
 
-    /** The live part in the surface's pixels: the panel's shape, kept inside the picture */
-    private Rect source(Rect whole) {
-        float w = Math.min(cw * whole.width(), whole.height() * panel.width() / panel.height()), hh = w * panel.height() / panel.width();
-        if (cw >= 1f) { w = whole.width(); hh = whole.height(); }   // the whole picture, letterboxed when drawn
-        float l = Math.max(0, Math.min(whole.width() - w, cx * whole.width() - w / 2)), t = Math.max(0, Math.min(whole.height() - hh, cy * whole.height() - hh / 2));
-        return new Rect(Math.round(l), Math.round(t), Math.round(l + w), Math.round(t + hh));
+    /** The live part as shares of the picture: the panel's shape, kept inside the picture */
+    private RectF source(int gw, int gh) {
+        if (cw >= 1f || gw <= 0 || gh <= 0) return new RectF(0, 0, 1, 1);   // the whole picture, letterboxed when drawn
+        float w = Math.min(cw, panel.width() / panel.height() * gh / gw), hh = w * gw / gh * panel.height() / panel.width();
+        float l = Math.max(0, Math.min(1 - w, cx - w / 2)), t = Math.max(0, Math.min(1 - hh, cy - hh / 2));
+        return new RectF(l, t, l + w, t + hh);
     }
 
     private final Runnable read = new Runnable() {
