@@ -2698,6 +2698,22 @@ static int oot_mist_off(uint64_t fs) {
     static int oot = -1; if (oot < 0) oot = !strcmp(DM_GAME_ID, "0400486024DEC000");
     return oot && fs == 0x5ad65c0eefd09c7full && !VKA_ENV("DM_OOT_GROUND_MIST", 1);
 }
+// DM_OOT_CUBE_EVERY=<n> (live, 1): Ocarina of Time draws the scene around the player into one 128x128 face of a cube each frame (125 to 210 draws, for reflections). With n
+// over 1 a face keeps its picture and is drawn again only every n-th time its turn comes. Faces are told by their storage and layer, and one is left alone only while at
+// least six are drawn in turn: a target drawn over for every face, or a cube just begun, gets every draw
+typedef struct { const uint8_t *mem; uint32_t layer, visits; uint64_t frame; int rest; } cube_face;
+static int oot_cube_rest(const p_set_rt *rt, int has_rt) {
+    static cube_face f[16];
+    if (!has_rt || rt->n != 1 || !rt->color[0] || !rt->depth || rt->color[0]->d.width != 128 || rt->color[0]->d.height != 128) return 0;
+    int every = VKA_ENV("DM_OOT_CUBE_EVERY", 1); static int oot = -1; if (oot < 0) oot = !strcmp(DM_GAME_ID, "0400486024DEC000");
+    if (!oot || every <= 1) return 0;
+    uint64_t vka_frame(void); uint64_t now = vka_frame(); const uint8_t *mem = rt->color[0]->mem; uint32_t layer = rt->has_cview[0] ? rt->cview[0].min_layer : 0;
+    cube_face *e = NULL, *old = &f[0]; int n = 0;
+    for (int i = 0; i < 16; i++) { if (f[i].mem == mem && f[i].layer == layer) e = &f[i]; if (f[i].mem && now - f[i].frame <= 60) n++; if (f[i].frame < old->frame) old = &f[i]; }
+    if (!e) { e = old; *e = (cube_face){mem, layer, 0, 0, 0}; VLOG("reflection cube face: storage %p layer %u, format %#x", (const void *)mem, layer, rt->color[0]->d.format); }
+    if (e->frame != now) { if (now - e->frame > 60) e->visits = 0; e->visits++; e->frame = now; e->rest = n >= 6 && e->visits > 1 && (e->visits + layer) % (uint32_t)every; }
+    return e->rest;
+}
 // DM_VK_TINT_FS=<fragment key>[,…] (live, up to 8; diagnostic): every float colour target those pixel shaders write blends to magenta (the blend constant times one plus
 // the target times zero), so a draw that paints black, which dropping (DM_VK_SKIP_FS) cannot show over a depth prepass, shows where it lands. Depth, stencil, the channel
 // mask and logic op stay the game's; the draw's blend state is put back when it returns (tint_restore), so no other draw sees it
@@ -3308,6 +3324,7 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
     if (expand && ind && !(expand == 1 && dw && !dw->mdi_cnt && vka_qdx_args(ind, NULL, NULL)))
         SKIP("an indirect draw of %s is not on Vulkan yet: skipped", expand == 1 ? (di ? "indexed quads" : dw->mdi_cnt ? "multi-draw quads" : "quads (conversion unavailable)") : "a line loop");
     if (!mesh && sh[1] && (skip_fs(sh[1]->key) || oot_mist_off(sh[1]->key))) { g_skipped++; return; }
+    if (oot_cube_rest(rt, has_rt)) { g_skipped++; return; }
     tint_save tint __attribute__((cleanup(tint_restore))) = {0};
     if (sh[1] && tint_fs(sh[1]->key)) tint_apply(&tint, d);
     if (bisect_drop(sh) || vka_cap_dry()) { g_skipped++; return; }   // (a dry capture: nothing more goes to the GPU, vka_capture.c)

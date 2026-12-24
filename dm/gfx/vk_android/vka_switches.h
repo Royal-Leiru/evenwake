@@ -61,6 +61,7 @@
     X(DM_NVN_CAPTURE_DRY,        VKS_AT_USE, env, host, "", 0, "1: a capture that records the frame's commands and memory but submits nothing of the frame to the GPU (no...") \
     X(DM_NVN_GPU_TS,             VKS_AT_USE, env, sync, "", 0, "segment or submission: : what timestamp reports record (GPU start / end of the segment holding each report,...") \
     X(DM_NVN_SHDUMP,             VKS_AT_USE, env, shader, "", 0, "=<dir>: saves programs missing from the shader map as <key>.ctl (control section) and <key>.code, to find the...") \
+    X(DM_OOT_CUBE_EVERY,         1, live, draw, "", 0, "<n>: Ocarina of Time draws each face of its reflection cube again only every n-th turn (1: every turn)") \
     X(DM_OOT_GROUND_MIST,        1, live, draw, "", 0, "0: Ocarina of Time without the thin mist over the ground (a 480x270 ray march)") \
     X(DM_STEADY_LEGACY,          0, restart, host, "", 0, "1 uses awake seconds since boot for standard steady points and snapshots") \
     X(DM_TEMP,                   VKS_AT_USE, env, host, "", 0, "Temporary storage folder (default $DM_ROOT/run/platform/temp); stand-in system data goes in...") \
