@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Evenwake's melody: two beamed notes in soft gold with a small glint, on whole pixels of a 16 grid (GPL-3.0-or-later) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="16" android:viewportHeight="16">
+    <path android:fillColor="#FFF0B35C" android:pathData="M6,4h6v1h-6zM6,5h1v5h-1zM11,5h1v4h-1zM4,10h3v2h-3zM9,9h3v2h-3z" />
+    <path android:fillColor="#FFFFE2A8" android:pathData="M6,3h6v1h-6zM4,10h1v1h-1zM9,9h1v1h-1z" />
+    <path android:fillColor="#FFFFF3D6" android:pathData="M4,4h1v1h-1zM12,12h1v1h-1z" />
+</vector>

@@ -3,22 +3,22 @@
     <!-- The icon's ground (deep violet) behind the drone -->
     <color name="ic_launcher_background">#FF15121D</color>
 
-    <!-- The launcher's palette (Ui.java, themes.xml), taken from the drone sprite: violet and lilac on a pale lavender home, mint for ready, the eye's red
-         for problems. The bn_banana names are the primary colour (the "aster" violet). values-night has the dark set -->
-    <color name="bn_bg">#FFEFECF4</color>            <!-- the screen: pale lavender -->
+    <!-- The launcher's palette (Ui.java, themes.xml), Evenwake's own: soft gold and orange on a warm cream home, mint for ready, red
+         for problems. The bn_banana names are the primary colour (a soft gold). values-night has the dark set -->
+    <color name="bn_bg">#FFF8F2E7</color>            <!-- the screen: warm cream -->
     <color name="bn_card">#FFFFFFFF</color>          <!-- cards and dialogs -->
-    <color name="bn_card_stroke">#FFDCD5E6</color>
-    <color name="bn_tint">#FFE4DEEE</color>          <!-- tonal buttons, icon tiles, chips -->
-    <color name="bn_banana">#FFC17AE7</color>        <!-- primary buttons, Add game, letter tiles: violet -->
-    <color name="bn_banana_deep">#FF6E4DB8</color>   <!-- focus rings, progress, the update dot: deep violet -->
-    <color name="bn_on_banana">#FF2A1236</color>     <!-- text on the primary violet (both modes) -->
-    <color name="bn_text">#FF1D1726</color>
-    <color name="bn_text_2">#FF625A70</color>
-    <color name="bn_accent">#FF6E4DB8</color>        <!-- check boxes, switches, dialog buttons: deep violet that reads on the lavender ground -->
+    <color name="bn_card_stroke">#FFE9DDC8</color>
+    <color name="bn_tint">#FFF3E7D1</color>          <!-- tonal buttons, icon tiles, chips -->
+    <color name="bn_banana">#FFF0B35C</color>        <!-- primary buttons, Add game, letter tiles: soft gold -->
+    <color name="bn_banana_deep">#FF9C5A10</color>   <!-- focus rings, progress, the update dot: deep amber -->
+    <color name="bn_on_banana">#FF3A2206</color>     <!-- text on the primary gold (both modes) -->
+    <color name="bn_text">#FF241B10</color>
+    <color name="bn_text_2">#FF6C5F4D</color>
+    <color name="bn_accent">#FF9C5A10</color>        <!-- check boxes, switches, dialog buttons: deep amber that reads on the cream ground -->
     <color name="bn_leaf">#FF1F7A4D</color>          <!-- ready -->
     <color name="bn_on_leaf">#FFFFFFFF</color>
     <color name="bn_danger">#FFC2243F</color>        <!-- problems: the drone's eye red -->
     <color name="bn_danger_tint">#FFF9DCE2</color>
     <color name="bn_warn_tint">#FFFBE3B4</color>
-    <color name="panel_accent">#FFEE97FF</color>
+    <color name="panel_accent">#FFFFC878</color>
 </resources>

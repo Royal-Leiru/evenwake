@@ -54,7 +54,7 @@
     <style name="Theme.Asterwake.GameDialog" parent="android:Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">@color/panel_accent</item>
         <item name="android:colorControlActivated">@color/panel_accent</item>
-        <item name="android:colorBackground">#FF221D2E</item>
+        <item name="android:colorBackground">#FF252017</item>
         <item name="android:textColorPrimary">#FFF3EEF8</item>
         <item name="android:textColorSecondary">#FFB5ABC6</item>
     </style>

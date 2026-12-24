@@ -32,8 +32,9 @@ final class UsersUi {
     private UsersUi() {}
 
     // The icons: an emoji on a colour (Users.AVATARS of them; the emoji stay in code)
-    private static final String[] EMOJI = {"🌠", "🦊", "🐸", "🐙", "🐼", "🦄", "🚀", "🎮", "🔥", "🌈", "🍄", "🐱"};
-    private static final int[] COLOR = {0xFFC17AE7, 0xFFF28C38, 0xFF5BB85D, 0xFF8E6BD8, 0xFF7C8798, 0xFFEC6FB0, 0xFF3B82F6, 0xFF14B8A6, 0xFFEF4444, 0xFF38BDF8, 0xFFE11D48, 0xFFA78BFA};
+    private static final String[] EMOJI = {"\uD83C\uDFB6", "🦊", "🐸", "🐙", "🐼", "🦄", "🚀", "🎮", "🔥", "🌈", "🍄", "🐱"};
+    private static final int MELODY_GROUND = 0xFF4A2F0C;   // the first picture is drawn, not an emoji: a gold melody (ic_melody)
+    private static final int[] COLOR = {MELODY_GROUND, 0xFFF28C38, 0xFF5BB85D, 0xFF8E6BD8, 0xFF7C8798, 0xFFEC6FB0, 0xFF3B82F6, 0xFF14B8A6, 0xFFEF4444, 0xFF38BDF8, 0xFFE11D48, 0xFFA78BFA};
     static final int PICK_PHOTO = 9;
 
     private static EditText nameField;   // the open player page's name field, kept when the page closes
@@ -77,13 +78,20 @@ final class UsersUi {
         v.setClipToOutline(true);
     }
 
+    /** A built-in picture on its colour: the gold melody (0) or an emoji */
+    private static void icon(Activity a, TextView t, int i) {
+        Drawable ground = Ui.round(COLOR[i], Ui.dp(a, 999), 0, 0);
+        t.setText(i == 0 ? "" : EMOJI[i]);
+        t.setBackground(i == 0 ? new android.graphics.drawable.LayerDrawable(new Drawable[] {ground, a.getDrawable(R.drawable.ic_melody)}) : ground);
+    }
+
     /** The dock's user button: the picture of the user games start with (its own, or its icon on its colour) */
     static void styleButton(Activity a, TextView t) {
         String uid = Users.defaultUid(a);
         Bitmap b = photo(a, uid);
         int idx = Users.avatar(a, uid);
         if (b != null) { t.setText(""); t.setBackground(new BitmapDrawable(a.getResources(), b)); }
-        else { t.setText(EMOJI[idx]); t.setBackground(Ui.round(COLOR[idx], Ui.dp(a, 999), 0, 0)); }
+        else icon(a, t, idx);
         roundClip(t);
     }
 
@@ -111,11 +119,10 @@ final class UsersUi {
             f.addView(v, lp);
         } else {
             TextView t = new TextView(a);
-            t.setText(EMOJI[index]);
             t.setTextSize(size * 0.45f);
             t.setGravity(Gravity.CENTER);
             t.setIncludeFontPadding(false);
-            t.setBackground(Ui.round(COLOR[index], Ui.dp(a, 999), 0, 0));
+            icon(a, t, index);
             f.addView(t, lp);
         }
         f.setForeground(ring(a));

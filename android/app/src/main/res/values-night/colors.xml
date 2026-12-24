@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dark mode: a violet night with the drone's lilac, pale pink rings and mint for ready -->
-    <color name="bn_bg">#FF15121D</color>
-    <color name="bn_card">#FF221D2E</color>
-    <color name="bn_card_stroke">#FF342C45</color>
-    <color name="bn_tint">#FF2C253B</color>
-    <color name="bn_banana">#FFEE97FF</color>
-    <color name="bn_banana_deep">#FFFFC7F7</color>
-    <color name="bn_on_banana">#FF2A1236</color>
-    <color name="bn_text">#FFF3EEF8</color>
-    <color name="bn_text_2">#FFB5ABC6</color>
-    <color name="bn_accent">#FFEE97FF</color>
+    <!-- Dark mode: a warm night with soft gold, pale gold rings and mint for ready -->
+    <color name="bn_bg">#FF17130D</color>
+    <color name="bn_card">#FF252017</color>
+    <color name="bn_card_stroke">#FF423725</color>
+    <color name="bn_tint">#FF352C1D</color>
+    <color name="bn_banana">#FFF7C06A</color>
+    <color name="bn_banana_deep">#FFFFDDA3</color>
+    <color name="bn_on_banana">#FF3A2206</color>
+    <color name="bn_text">#FFF8F2E8</color>
+    <color name="bn_text_2">#FFC4B8A4</color>
+    <color name="bn_accent">#FFF7C06A</color>
     <color name="bn_leaf">#FF6BEE9E</color>
     <color name="bn_on_leaf">#FF0E2A1C</color>
     <color name="bn_danger">#FFFF4D6F</color>

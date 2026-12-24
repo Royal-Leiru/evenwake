@@ -12,8 +12,8 @@ import android.view.View;
 
 /**
  * The main screen's background: a pixel starfield on the slowly drifting, tilted grid of BananaGrid. Each cell holds one star, nudged off the cell's centre
- * so the field does not read as a lattice: mostly still dots, about one in seven twinkles (it flares into a small star now and then), and every 9 s a
- * shooting star crosses with a short wake. A tap near a star bursts it ({@link #popAt}; the hit test uses the cell's centre, within BananaGrid.HIT_DP):
+ * so the field does not read as a lattice: mostly still dots, about one in seven twinkles (it flares into a small music note now and then), and every 9 s a
+ * note crosses with a short wake. A tap near a star bursts it ({@link #popAt}; the hit test uses the cell's centre, within BananaGrid.HIT_DP):
  * square sparks fly out and the star fades back in 5 s later.
  * Stars are squares of whole screen pixels at whole-pixel positions, never rotated or smoothed, so they stay crisp pixel art while the grid drifts.
  * It animates only between {@link #setRunning} true and false (the activity's onResume / onPause, so never while a game runs over it) and only while the
@@ -158,24 +158,18 @@ public final class BananaBackgroundView extends View implements Choreographer.Fr
         canvas.drawRect(x, y, x + px, y + px, paint);
     }
 
-    /** One star with its centre pixel at (x, y): stage 0 a dot, 1 a small cross, 2 the flare (the cross with dim tips and dim corners) */
+    private static final int[] NOTE = {-1, 2, 0, 2, -1, 1, 0, 1, 1, 1, 1, 0, 1, -1, 1, -2, 1, -3, 2, -2, 3, -1};   // a pixel quaver around its centre: head, stem, flag (x, y pairs)
+
+    /** One mote with its centre pixel at (x, y): stage 0 a dot, 1 a small quaver, 2 the quaver with a soft glow round its head */
     private void star(Canvas canvas, int x, int y, int color, int alpha, int stage) {
-        square(canvas, x, y, color, alpha);
-        if (stage == 0) return;
-        square(canvas, x - px, y, color, alpha);
-        square(canvas, x + px, y, color, alpha);
-        square(canvas, x, y - px, color, alpha);
-        square(canvas, x, y + px, color, alpha);
+        if (stage == 0) { square(canvas, x, y, color, alpha); return; }
+        for (int i = 0; i < NOTE.length; i += 2) square(canvas, x + NOTE[i] * px, y + NOTE[i + 1] * px, color, alpha);
         if (stage == 1) return;
-        int tip = alpha * 45 / 100, corner = alpha * 30 / 100;
-        square(canvas, x - 2 * px, y, color, tip);
-        square(canvas, x + 2 * px, y, color, tip);
-        square(canvas, x, y - 2 * px, color, tip);
-        square(canvas, x, y + 2 * px, color, tip);
-        square(canvas, x - px, y - px, color, corner);
-        square(canvas, x + px, y - px, color, corner);
-        square(canvas, x - px, y + px, color, corner);
-        square(canvas, x + px, y + px, color, corner);
+        int glow = alpha * 35 / 100;
+        square(canvas, x - 2 * px, y + px, color, glow);
+        square(canvas, x - 2 * px, y + 2 * px, color, glow);
+        square(canvas, x - px, y + 3 * px, color, glow);
+        square(canvas, x, y + 3 * px, color, glow);
     }
 
     /** A cell's star at this time: its colour, brightness and twinkle come from the cell's bits; a burst flies apart, then is gone, then fades back in */
@@ -216,8 +210,8 @@ public final class BananaBackgroundView extends View implements Choreographer.Fr
         x -= Math.floorMod(x, px);   // on the star pixel grid, so the wake does not shimmer
         y -= Math.floorMod(y, px);
         float fade = (float) Math.min(1, Math.min(t / 0.08, (1 - t) / 0.2));
-        square(canvas, x, y, head, Math.round(255 * fade));
-        for (int i = 0; i < WAKE.length; i++) square(canvas, x + (i + 1) * px, y - (i + 1) * px, lilac, Math.round(WAKE[i] * fade));
+        star(canvas, x, y, head, Math.round(255 * fade), 1);
+        for (int i = 0; i < WAKE.length; i++) square(canvas, x + (i + 4) * px, y - (i + 4) * px, lilac, Math.round(WAKE[i] * fade));
     }
 
     @Override protected void onDraw(Canvas canvas) {
