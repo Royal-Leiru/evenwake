@@ -1,4 +1,4 @@
-p='scratch/mesa/src/freedreno/vulkan/tu_knl_kgsl.cc'; s=open(p,encoding='utf-8',newline='').read()
+import sys; p=sys.argv[1]+'/src/freedreno/vulkan/tu_knl_kgsl.cc'; s=open(p,encoding='utf-8',newline='').read()
 def r(a,b):
     global s
     assert s.count(a)==1,(s.count(a),a); s=s.replace(a,b)
@@ -55,7 +55,7 @@ kgsl_copy_sync_payloads(struct vk_device *vk_device,
 
 '''
 s=s[:j]+fn+s[j:]; s=s.replace('@@HEAD@@',''); open(p,'w',encoding='utf-8',newline='').write(s)
-p='scratch/mesa/src/freedreno/vulkan/tu_device.cc'; s=open(p,encoding='utf-8',newline='').read()
+p=sys.argv[1]+'/src/freedreno/vulkan/tu_device.cc'; s=open(p,encoding='utf-8',newline='').read()
 r('''"Mesa " PACKAGE_VERSION MESA_GIT_SHA1 "%s%s",''','''"Mesa " PACKAGE_VERSION MESA_GIT_SHA1 "%s%s%s",''')
 r('''tu_supports_oq_wfi(pdevice->info) ? " [tu-oq-wfi]" : "");''','''tu_supports_oq_wfi(pdevice->info) ? " [tu-oq-wfi]" : "",
             /* tu_knl_kgsl.cc kgsl_copy_sync_payloads: a present needs no submission */
