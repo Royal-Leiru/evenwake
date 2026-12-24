@@ -21,6 +21,8 @@ The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. A steady 30 fps
 - **Plants follow the load.** They are drawn nearer only when a view is too heavy.
 - **Lighter defaults for the Adreno 740:** thinner grass, simpler shadows, fewer reflection updates, no occlusion counts.
 - **RAM saver on by default,** so Android is less likely to close the game when you press Home. It still can if other apps need the memory: save first.
+- **Bottom screen.** The Thor's lower screen shows the area's own map with your position, hearts, magic, rupees and item
+  counts, or an enlarged live part of the picture. Turn it on or off in the in-game menu, in Settings, or with its Off button.
 - **Its own look:** soft gold and orange, with a melody in place of the star.
 - **Its own Turnip build** ([changes](android/tools/thor-turnip/evenwake/README.md)).
 
@@ -36,7 +38,11 @@ The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. A steady 30 fps
 
 The heaviest forest view found ran at 29.6. One short look at Hyrule Field
 at night, with the limit raised to 60 and frame generation off, ran at 33 to 34. **Castle Town and the dungeons have not
-been measured.** No other device has been tested. The picture is softer than on a Switch 2: 442 to 540 lines, scaled up. More in the
+been measured.** No other device has been tested.
+
+The bottom screen costs nothing measurable: beside Saria, with the limit at 60 and frame generation off, the game ran at 31.8 fps with
+the map, 31.7 with the live picture and 31.8 with it off (two runs of about 12 s each). The area maps were checked in Kokiri Forest only;
+in dungeons it is meant to show the game's own minimap, enlarged, which has not been tried. The picture is softer than on a Switch 2: 442 to 540 lines, scaled up. More in the
 [game notes](dm/games/0400486024DEC000/README.md).
 
 ## Install
