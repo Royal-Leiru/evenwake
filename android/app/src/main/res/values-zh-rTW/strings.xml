@@ -242,7 +242,7 @@
     <string name="settings_up_to_date_on_stable">你在 Stable 上已是最新版本 (v%1$s)。一個小修正 v%2$s 已在 Hotfix 頻道發布。</string>
     <string name="settings_music_or_a_video_keeps">音樂或影片會在遊戲旁繼續播放；來電仍會暫停遊戲聲音</string>
     <string name="settings_play_with_other_apps_sound">與其他應用程式的聲音同時播放</string>
-    <string name="settings_project_page">GitHub 上的 Asterwake</string>
+    <string name="settings_project_page">Based on Asterwake (GitHub)</string>
     <string name="settings_remove_leftovers_and_old_files">清除殘留和舊檔案；絕不會刪除存檔</string>
     <string name="settings_sample_games">示例遊戲</string>
     <string name="settings_select_a_user">選擇使用者</string>
@@ -260,7 +260,7 @@
     <string name="settings_theme">主題</string>
     <string name="settings_this_launcher_cannot_pin_shortcuts">此啟動器無法固定快捷方式。</string>
     <string name="settings_this_release_has_no_notes">此版本沒有更新說明。</string>
-    <string name="settings_to_install_the_update_allow">要安裝更新，請允許 Asterwake 安裝應用程式（“安裝未知應用程式”），然後返回。</string>
+    <string name="settings_to_install_the_update_allow">要安裝更新，請允許 Evenwake 安裝應用程式（“安裝未知應用程式”），然後返回。</string>
     <string name="settings_ui_sounds">界面聲音</string>
     <string name="settings_update">更新</string>
     <string name="settings_updates">更新</string>
@@ -604,7 +604,7 @@
     <string name="err_save_busy">%1$s 的存檔備份或恢復仍在進行：“開始遊戲”將等待其完成。</string>
     <string name="err_pack_busy">%1$s 的遊戲包匯出或匯入仍在進行：“開始遊戲”將等待其完成。</string>
     <string name="err_no_app_can_open">沒有應用程式可以開啟 %1$s</string>
-    <string name="settings_adb_control_warning">開啟後，adb 以及這部手機上的任何其他應用程式都可以透過 Asterwake 的啟動器新增遊戲、開始準備、安裝或選擇 GPU 驅動，而無需詢問你。GPU 驅動是在遊戲內部執行的程式碼。請僅在使用 adb 時開啟，用完後再關閉。</string>
+    <string name="settings_adb_control_warning">開啟後，adb 以及這部手機上的任何其他應用程式都可以透過 Evenwake 的啟動器新增遊戲、開始準備、安裝或選擇 GPU 驅動，而無需詢問你。GPU 驅動是在遊戲內部執行的程式碼。請僅在使用 adb 時開啟，用完後再關閉。</string>
     <string name="home_pick_dump_folder_again">重新選擇 %1$s 的傾印資料夾</string>
     <string name="err_no_game_in_folder">%1$s 中沒有 main.npdm（base/exefs/、updates/&lt;version&gt;/exefs/ 或 exefs/）、沒有 .nup 檔案，也沒有遊戲資料夾。請選擇遊戲自己的資料夾、其 .nup 檔案，或存放你遊戲的資料夾。</string>
     <string name="err_nup_rename">%1$s：請重命名，使其名稱以“.nup”或“.nsp”結尾（小寫）；遊戲和工具只讀取該名稱。</string>
@@ -717,7 +717,7 @@
     <string name="game_no_zip_assets">%1$s：其發佈版本中沒有 .zip 資源</string>
     <string name="game_not_installed_reason">未安裝：%1$s</string>
     <string name="game_installed_and_picked">已安裝並選用 %1$s</string>
-    <string name="settings_banana_native_version">Asterwake %1$s</string>
+    <string name="settings_banana_native_version">Evenwake %1$s</string>
     <string name="settings_version_is_available">版本 %1$s 可用</string>
     <string name="settings_you_have_install_over">你當前的版本是 %1$s。直接覆蓋安裝：存檔、遊戲包和設定都會保留。</string>
     <string name="settings_apk_size_from">%1$s · %2$s · 來自 %3$s</string>
@@ -1174,7 +1174,7 @@
     <string name="prepare_simulated">（模擬）</string>
     <string name="prepare_starting">正在開始…</string>
     <string name="prepare_name_is_ready_title">%1$s 已可遊玩</string>
-    <string name="prepare_open_and_tap_play">開啟 Asterwake 並點按“開始遊戲”。</string>
+    <string name="prepare_open_and_tap_play">開啟 Evenwake 並點按“開始遊戲”。</string>
     <string name="prepare_waiting_name">等待中：%1$s</string>
     <string name="prepare_could_not_prepare_name">無法準備 %1$s</string>
     <string name="prepare_paused_name">已暫停：%1$s</string>
@@ -1209,7 +1209,7 @@
     <string name="game_by_touch_swipe_or_back">。觸屏操作：從右邊緣向內滑動，或按返回鍵</string>
     <string name="prepare_copying_progress">正在複製 %1$s：%2$s / %3$s GiB（%4$d %%）\n%5$s\n\n請保持應用程式開啟。複製到應用程式自己的儲存空間，因此不需要“所有檔案”存取權限。</string>
     <string name="game_aspect_native_laid_out">（原生：鏡頭和選單按 %1$s 佈局）</string>
-    <string name="game_hold60_text">關：遊戲無法維持 60 時降到 30 fps，與主機相同。開：遊戲始終執行其 60 fps 模式，Asterwake 不會停影格，因此不會降到 30；影格率不夠均勻，且低於 60 時遊戲會稍慢一些。僅在使用 60 fps 上限時</string>
+    <string name="game_hold60_text">關：遊戲無法維持 60 時降到 30 fps，與主機相同。開：遊戲始終執行其 60 fps 模式，Evenwake 不會停影格，因此不會降到 30；影格率不夠均勻，且低於 60 時遊戲會稍慢一些。僅在使用 60 fps 上限時</string>
     <string name="game_present_only_note">此遊戲為實驗性：上限只限制畫面顯示的頻率，不限制遊戲本身。可能出現問題（例如遊戲變慢或變快）。</string>
     <string name="prepare_save_default_earlier">（預設：你早期版本的存檔，位於遊戲旁邊。遊戲下次啟動時會把它複製到應用程式儲存 %1$s 中，並從那裡遊玩；此資料夾不會被更改）</string>
     <string name="prepare_save_default_in_app_copied">（預設：在應用程式儲存中；從 %1$s 複製而來，原資料夾保持不變）。</string>
@@ -1486,7 +1486,7 @@
     <string name="settings_build_preview">你正在使用預覽版（v%1$s）。預覽版可能導致遊戲出問題。穩定版 v%2$s 發佈後會取代它。</string>
     <string name="settings_build_preview_channel">你的更新頻道是%1$s：穩定版 v%2$s 發佈後，應用程式會將你切換到該版本。</string>
     <string name="settings_build_hotfix">你正在使用熱修復版（v%1$s）：兩次每週版本之間的小修復。下一個每週版本已包含它。</string>
-    <!-- This fork's strings (Asterwake): the Thor screens, shader layer, compute preparation and the boot hold -->
+    <!-- This fork's strings (Evenwake): the Thor screens, shader layer, compute preparation and the boot hold -->
     <string name="game_checking_shaders_in_the_background">正在背景檢查著色器：剩餘 %1$s 個</string>
     <string name="game_shaders_checked">著色器已檢查</string>
     <string name="thor_preparing_driver">正在準備圖形驅動…</string>
@@ -1647,12 +1647,12 @@
     <string name="nx_manage">管理 NX 封存檔…</string>
     <string name="nx_pick">選擇 NX 封存檔…</string>
     <string name="nx_convert_action">在此裝置上轉換為 NX</string>
-    <string name="nx_convert_confirm">Asterwake 會建立 NX 副本，並在驗證通過後將遊戲切換至 NX。請保留原始 NUP，以便隨時切換回來。請保持應用程式開啟，並為暫存檔預留空間。</string>
-    <string name="nx_convert_running">正在轉換遊戲資料…請保持 Asterwake 開啟。</string>
+    <string name="nx_convert_confirm">Evenwake 會建立 NX 副本，並在驗證通過後將遊戲切換至 NX。請保留原始 NUP，以便隨時切換回來。請保持應用程式開啟，並為暫存檔預留空間。</string>
+    <string name="nx_convert_running">正在轉換遊戲資料…請保持 Evenwake 開啟。</string>
     <string name="nx_convert_space">請為轉換後的封存檔和暫存檔保留足夠空間。</string>
     <string name="nx_convert_failed">NX 轉換未完成。</string>
     <string name="nx_remove_action">移除選取的 NX</string>
-    <string name="nx_remove_confirm">使用原始遊戲檔案，並移除由 Asterwake 建立的 NX 副本。從檔案選擇器選取的封存檔會保留在原處。</string>
+    <string name="nx_remove_confirm">使用原始遊戲檔案，並移除由 Evenwake 建立的 NX 副本。從檔案選擇器選取的封存檔會保留在原處。</string>
     <string name="nx_checking">正在檢查 NX 封存檔…</string>
     <string name="nx_pick_again">請在遊戲的儲存空間設定中重新選擇相符的 NX 封存檔。</string>
     <string name="nx_single_program">NX 執行目前支援單程式套件。</string>
@@ -1672,7 +1672,7 @@
     <string name="npu_first">首次啟動遊戲前</string>
     <string name="npu_refused">DSP 工作階段遭拒時</string>
     <string name="npu_kit_auto">需要時開啟已驗證的 Thor NPU Kit。重新啟動後請在 Kit 中確認啟用。</string>
-    <string name="npu_missing">Asterwake 無法驗證此 %1$s。請從 GitHub 取得官方 0.10.0 或更新版本。</string>
+    <string name="npu_missing">Evenwake 無法驗證此 %1$s。請從 GitHub 取得官方 0.10.0 或更新版本。</string>
     <string name="npu_confirm">Android 隱藏了 DSP 狀態。僅在裝置於上次重新啟動後顯示「NPU on」時確認。選錯可能會導致裝置重新啟動。</string>
     <string name="npu_stopped">DSP 已停止。</string>
     <string name="npu_local">僅使用內建功能</string>
@@ -1681,19 +1681,19 @@
     <string name="npu_get">取得套件</string>
     <string name="npu_open">開啟套件</string>
     <string name="npu_absent">需要設定 NPU\n\n此裝置可從 GitHub 安裝 %1$s 0.10.0 或更新版本。此應用程式為選用項目。</string>
-    <string name="npu_switch">已安裝 %1$s。執行檢查後選擇「Switch on」。僅在套件顯示「NPU on」後才在 Asterwake 中確認。</string>
+    <string name="npu_switch">已安裝 %1$s。執行檢查後選擇「Switch on」。僅在套件顯示「NPU on」後才在 Evenwake 中確認。</string>
     <string name="npu_warning">請先儲存遊戲。開啟 NPU 可能導致裝置重新啟動。</string>
     <string name="npu_graphics">已載入高通 DSP 程式庫。仍需在遊戲中驗證存取權限。</string>
     <string name="npu_picture_check">請在「%1$s」中選擇功能。使用影格生成時，請在遊戲內面板查看動態處理狀態。</string>
     <string name="npu_enable">為此遊戲使用 NPU</string>
-    <string name="npu_enable_note">啟動時，Asterwake 會為支援的工作要求使用 NPU。關閉後保留設定。</string>
+    <string name="npu_enable_note">啟動時，Evenwake 會為支援的工作要求使用 NPU。關閉後保留設定。</string>
     <string name="npu_test">NPU 設定與測試</string>
-    <string name="npu_builtin">Asterwake 直接使用可用的加速器。檢查支援狀態或為所有遊戲選擇輔助應用程式。</string>
+    <string name="npu_builtin">Evenwake 直接使用可用的加速器。檢查支援狀態或為所有遊戲選擇輔助應用程式。</string>
     <string name="npu_result">通過加法測試的 NNAPI 驅動程式 — %1$d / %2$d</string>
-    <string name="npu_test_failed">Asterwake 無法檢查 Android 加速器驅動程式。</string>
+    <string name="npu_test_failed">Evenwake 無法檢查 Android 加速器驅動程式。</string>
     <string name="npu_no_driver">找不到專用 NNAPI 驅動程式。其他執行環境仍可能可用。</string>
     <string name="npu_test_guard">Android 無法確認 NPU 已開啟，測試已暫停。請選擇相容的輔助應用程式，或繼續使用 CPU 和 GPU 遊玩。</string>
-    <string name="npu_included">Asterwake 內含獨立應用程式 %1$s 0.10.0。請依提示允許來自 Asterwake 的安裝，並在 Android 中確認。之後可撤銷此權限。</string>
+    <string name="npu_included">Evenwake 內含獨立應用程式 %1$s 0.10.0。請依提示允許來自 Evenwake 的安裝，並在 Android 中確認。之後可撤銷此權限。</string>
     <string name="npu_risk">Kit 需要 root 權限並降低系統防護。僅在 Check 通過後繼續。啟用後請執行 Self-test 和 Check QNN。</string>
     <string name="npu_support_note">選用的 NPU 支援元件（%1$s）只需安裝一次，所有遊戲皆可使用。你也可以繼續使用 GPU 遊玩。</string>
     <string name="npu_support_invalid">無法驗證 Asterwake NPU。你可以繼續使用 GPU 遊玩。</string>

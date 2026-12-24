@@ -616,7 +616,7 @@ final class Ui {
     static final int DRONE_BLINK_EVERY_MS = 5000, DRONE_BLINK_MS = 125;
 
     /**
-     * The drone (Home's header): its open-eye frame, and while the system's animations are on one blink frame every 5 s (drawable-nodpi/aster_drone_*.png,
+     * The ocarina (Home's header, Evenwake's sprite under the drone's file names; android/tools/icon/evenwake_icon.py): its plain frame, and while the system's animations are on one glint every 5 s (drawable-nodpi/aster_drone_*.png,
      * 33 x 29 sprite pixels). Drawn at a whole number of screen pixels per sprite pixel, about heightDp tall, with no smoothing, so it stays crisp pixel art
      */
     static ImageView drone(Context c, int heightDp) {
@@ -643,9 +643,9 @@ final class Ui {
         return d;
     }
 
-    /** "asterwake" in the wordmark's pixel font (res/font/bitcount_prop_single.ttf at weight 500). A screen reader skips it: the drone beside it says the name */
+    /** "evenwake" in the wordmark's pixel font (res/font/bitcount_prop_single.ttf at weight 500). A screen reader skips it: the drone beside it says the name */
     static TextView wordmark(Context c, float sp) {
-        TextView t = text(c, "asterwake", sp, R.color.bn_text, 500);
+        TextView t = text(c, "evenwake", sp, R.color.bn_text, 500);
         t.setTypeface(c.getResources().getFont(R.font.bitcount_prop_single));
         t.setFontVariationSettings("'wght' 500");
         t.setIncludeFontPadding(false);

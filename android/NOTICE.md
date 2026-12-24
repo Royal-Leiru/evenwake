@@ -1,5 +1,9 @@
 # Asterwake: licence notice for the Android build
 
+**Evenwake** is a modified version of Asterwake 1.3.4 (commit d9d6cf75 of https://github.com/Link-248/asterwake), changed in December 2026: name, icon and
+defaults, frame generation's timing, Ocarina of Time's plants, grass, shadows and reflections, and the Turnip build
+([changes](tools/thor-turnip/evenwake/README.md)). It is GPL-3.0-or-later as a whole, as below. The full list of changes is in its git history.
+
 Asterwake (the Android launcher in `android/app` and the host it builds, `libnxhost.so`) is a fork of [Banana Native](https://git.eden-emu.dev/moceure/BananaNative), which is based on [nxnative](https://github.com/seedds/nxnative) by seedds,
 which is MIT-licensed ([LICENSE-MIT](../LICENSE-MIT)).
 

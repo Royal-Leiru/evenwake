@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "name": "Turnip_c5ef4bd_universal_oq",
+  "description": "Asterwake OT build: Universal v3 source plus VK_EXT_external_memory_host (gident-import.patch by ZahakJ, Asterwake+). Mesa c5ef4bd for Adreno 6xx, 7xx and 8xx: device support from StevenMXZ's Turnip v27.0.0-R3 (without its two Adreno 740 UBWC patches), plus Asterwake's pipeline-library and by-reference pipeline cache patches and a fixed cache ID. The Adreno 740 register fix and the context power constraint are from Ocarina Native (MIT). A present needs no queue submission. Less memory: one copy of each shader's code, smaller compiler tables and, where the app asks, image memory of its own pages. Reclaims oversized command buffers. Optional query wait skipping on supported Adreno 7xx and 8xx GPUs.",
+  "author": "Mesa contributors; StevenMXZ and contributors (device patches); Asterwake; ZahakJ; Asterwake OT build",
+  "packageVersion": "3",
+  "vendor": "Mesa",
+  "driverVersion": "27.0.0-devel-c5ef4bd-universal-aw",
+  "minApi": 30,
+  "libraryName": "libvulkan_freedreno.so",
+  "supportsQueryWaitSkip": true
+}

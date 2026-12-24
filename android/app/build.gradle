@@ -22,6 +22,10 @@ if (nxApp && nxPlay) throw new GradleException('nxApp and nxPlay build different
 // -PnxLive=true builds the public release (dev.asterwake.android, "Asterwake"): the play app's behaviour (saves/<id>, no test switches), not debuggable, signed
 // with the release key named by the environment (NX_SIGN_STORE, NX_SIGN_ALIAS, NX_SIGN_PASS; the key never lives in this repository). -PnxVersion sets its version
 def nxLive = providers.gradleProperty('nxLive').getOrElse('false') == 'true'
+// -PnxEvenwake=true builds Evenwake's public release (dev.nxnative.android.evenwake; give -PnxApp=evenwake -PnxLabel=Evenwake too): the play app's behaviour, not debuggable. It is
+// signed with the builder's own key (the environment's NX_SIGN_STORE, NX_SIGN_ALIAS, NX_SIGN_PASS, else the Android debug key of ANDROID_USER_HOME); no update check
+def nxEvenwake = providers.gradleProperty('nxEvenwake').getOrElse('false') == 'true'
+if (nxEvenwake && providers.gradleProperty('nxApp').getOrElse('') != 'evenwake') throw new GradleException('nxEvenwake needs -PnxApp=evenwake')
 def thorDriverPath = providers.gradleProperty('nxThorDriver').orElse(providers.environmentVariable('NX_THOR_DRIVER')).getOrNull()
 if (nxLive && !thorDriverPath) throw new GradleException('Set nxThorDriver or NX_THOR_DRIVER to the pinned Turnip zip in ASTERWAKE.md')
 if (thorDriverPath && !file(thorDriverPath).isFile()) throw new GradleException('The requested Thor driver archive is missing.')
@@ -290,7 +294,7 @@ android {
         buildConfigField 'boolean', 'NX_LSFG', "$nxLsfg"
         buildConfigField 'int', 'NX_MIN_SDK', "$nxMinSdk"
         // The play app and the release behave alike (saves/<id>, the user's build tag, no test switches); every other app is a test app
-        buildConfigField 'boolean', 'NX_PLAY', "${nxPlay || nxLive}"
+        buildConfigField 'boolean', 'NX_PLAY', "${nxPlay || nxLive || nxEvenwake}"
         buildConfigField 'boolean', 'NX_THOR_DRIVER', "${!!thorDriverPath}"
         buildConfigField 'boolean', 'NX_THOR_DRIVER_OQ', "${thorExtras.containsKey('oq')}"
         buildConfigField 'boolean', 'NX_THOR_DRIVER_R3', "${thorExtras.containsKey('r3')}"
@@ -330,7 +334,7 @@ android {
     // The icon's variant badge: a "T" dot on the test app, none on the play app (res/drawable/ic_launcher_badge*.xml)
     sourceSets {
         main {
-            res.srcDirs += nxPlay || nxLive ? 'src/variant-play/res' : 'src/variant-test/res'
+            res.srcDirs += nxPlay || nxLive || nxEvenwake ? 'src/variant-play/res' : 'src/variant-test/res'
             java.srcDirs += 'src/ondevice/java'
         }
         // The service and its permissions, merged over the main manifest (a build type's manifest is an overlay)
@@ -338,14 +342,14 @@ android {
         debug { manifest.srcFile 'src/ondevice/AndroidManifest.xml' }
     }
     signingConfigs {
-        if (nxLive) live { storeFile file(signStore); storePassword signPass; keyAlias signAlias; keyPassword signPass }
+        if (nxLive || nxEvenwake && signStore) live { storeFile file(signStore); storePassword signPass; keyAlias signAlias; keyPassword signPass }
     }
     buildTypes {
         debug { jniDebuggable true }
         release {
             minifyEnabled false
-            debuggable !nxLive       // bring-up builds: run-as and the app's files stay reachable over adb; the release is not debuggable
-            signingConfig nxLive ? signingConfigs.live : signingConfigs.debug
+            debuggable !(nxLive || nxEvenwake)       // bring-up builds: run-as and the app's files stay reachable over adb; the release is not debuggable
+            signingConfig nxLive || nxEvenwake && signStore ? signingConfigs.live : signingConfigs.debug
         }
     }
     externalNativeBuild {
@@ -423,7 +427,7 @@ tasks.register('apk', Copy) {
     dependsOn 'assembleRelease'
     from(layout.buildDirectory.dir('outputs/apk/release')) { include '*.apk' }
     into layout.projectDirectory.dir('out')
-    rename { nxLive ? "asterwake-${nxVersion}${nxMinSdk < 33 ? '-android12' : ''}.apk" : nxPlay ? 'nxnative-android-play.apk' : nxApp ? "nxnative-android-${nxApp}.apk" : 'nxnative-android.apk' }
+    rename { nxLive ? "asterwake-${nxVersion}${nxMinSdk < 33 ? '-android12' : ''}.apk" : nxEvenwake ? "evenwake-${nxVersion}.apk" : nxPlay ? 'nxnative-android-play.apk' : nxApp ? "nxnative-android-${nxApp}.apk" : 'nxnative-android.apk' }
 }
 
 // Use the same driver that was tested with the Thor renderer settings.

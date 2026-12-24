@@ -258,7 +258,7 @@
     <string name="settings_up_to_date_on_stable">You\'re up to date on Stable (v%1$s). A small fix, v%2$s, is out on the Hotfix channel.</string>
     <string name="settings_music_or_a_video_keeps">Music or a video keeps playing beside the game; a phone call still pauses its sound</string>
     <string name="settings_play_with_other_apps_sound">Play with other apps\' sound</string>
-    <string name="settings_project_page">Asterwake on GitHub</string>
+    <string name="settings_project_page">Based on Asterwake (GitHub)</string>
     <string name="settings_remove_leftovers_and_old_files">Remove leftovers and old files; never saves</string>
     <string name="settings_sample_games">Sample games</string>
     <string name="settings_select_a_user">Select a user</string>
@@ -276,7 +276,7 @@
     <string name="settings_theme">Theme</string>
     <string name="settings_this_launcher_cannot_pin_shortcuts">This launcher cannot pin shortcuts.</string>
     <string name="settings_this_release_has_no_notes">This release has no notes.</string>
-    <string name="settings_to_install_the_update_allow">To install the update, allow Asterwake to install apps (\"Install unknown apps\"), then come back.</string>
+    <string name="settings_to_install_the_update_allow">To install the update, allow Evenwake to install apps (\"Install unknown apps\"), then come back.</string>
     <string name="settings_ui_sounds">UI sounds</string>
     <string name="settings_update">Update</string>
     <string name="settings_updates">Updates</string>
@@ -544,12 +544,12 @@
     <string name="nx_manage">Manage NX archive…</string>
     <string name="nx_pick">Choose NX archive…</string>
     <string name="nx_convert_action">Convert to NX on this device</string>
-    <string name="nx_convert_confirm">Asterwake will create an NX copy and switch this game to it after validation. Keep the original NUP. You can switch back at any time. Leave room for temporary files and keep the app open.</string>
-    <string name="nx_convert_running">Converting game data… Keep Asterwake open.</string>
+    <string name="nx_convert_confirm">Evenwake will create an NX copy and switch this game to it after validation. Keep the original NUP. You can switch back at any time. Leave room for temporary files and keep the app open.</string>
+    <string name="nx_convert_running">Converting game data… Keep Evenwake open.</string>
     <string name="nx_convert_space">Leave enough free storage for the converted archive and temporary files.</string>
     <string name="nx_convert_failed">NX conversion did not complete.</string>
     <string name="nx_remove_action">Remove NX selection</string>
-    <string name="nx_remove_confirm">Use the original game files and remove any NX copy made by Asterwake. An archive you selected from the file picker stays where it is.</string>
+    <string name="nx_remove_confirm">Use the original game files and remove any NX copy made by Evenwake. An archive you selected from the file picker stays where it is.</string>
     <string name="nx_checking">Checking the NX archive…</string>
     <string name="nx_pick_again">Choose the matching NX archive again in the game’s Storage settings.</string>
     <string name="nx_single_program">NX playback currently supports single-program packs.</string>
@@ -671,7 +671,7 @@
     <string name="err_no_app_can_open">No app can open %1$s</string>
 
     <!-- placeholders (MainActivity dialogs) -->
-    <string name="settings_adb_control_warning">While it is on, adb, and any other app on this phone, can add games, start Prepare and install or pick a GPU driver through Asterwake\'s launcher, without asking you. A GPU driver is code that runs inside the game. Turn it on only while you use adb, then off again.</string>
+    <string name="settings_adb_control_warning">While it is on, adb, and any other app on this phone, can add games, start Prepare and install or pick a GPU driver through Evenwake\'s launcher, without asking you. A GPU driver is code that runs inside the game. Turn it on only while you use adb, then off again.</string>
     <string name="home_pick_dump_folder_again">Pick the dump folder of %1$s again</string>
     <string name="err_no_game_in_folder">%1$s has no main.npdm (base/exefs/, updates/&lt;version&gt;/exefs/ or exefs/), no .nup file and no game folder in it. Pick the game\'s own folder, its .nup file, or the folder that holds your games.</string>
     <string name="err_nup_rename">%1$s: rename it so that its name ends in ".nup" or ".nsp" (lower case); the game and the tools read only that name.</string>
@@ -800,7 +800,7 @@
     <string name="game_installed_and_picked">Installed and picked %1$s</string>
 
     <!-- placeholders (update, release page, Ui, controller mapping) -->
-    <string name="settings_banana_native_version">Asterwake %1$s</string>
+    <string name="settings_banana_native_version">Evenwake %1$s</string>
     <string name="settings_version_is_available">Version %1$s is available</string>
     <string name="settings_you_have_install_over">You have %1$s. Install over it: saves, packs and settings are kept.</string>
     <string name="settings_apk_size_from">%1$s · %2$s · from %3$s</string>
@@ -1287,7 +1287,7 @@
     <string name="prepare_simulated">" (simulated)"</string>
     <string name="prepare_starting">Starting…</string>
     <string name="prepare_name_is_ready_title">%1$s is ready to play</string>
-    <string name="prepare_open_and_tap_play">Open Asterwake and tap Play.</string>
+    <string name="prepare_open_and_tap_play">Open Evenwake and tap Play.</string>
     <string name="prepare_waiting_name">Waiting: %1$s</string>
     <string name="prepare_could_not_prepare_name">Could not prepare %1$s</string>
     <string name="prepare_paused_name">Paused: %1$s</string>
@@ -1324,7 +1324,7 @@
     <string name="game_by_touch_swipe_or_back">. By touch: swipe in from the right edge, or Back</string>
     <string name="prepare_copying_progress">Copying %1$s: %2$s of %3$s GiB (%4$d %%)\n%5$s\n\nKeep the app open. The copy goes to the app\'s own storage, so it needs no All files access.</string>
     <string name="game_aspect_native_laid_out">" (native: cameras and menus laid out for %1$s)"</string>
-    <string name="game_hold60_text">Off: the game drops to 30 fps when it cannot keep 60, as on the console. On: the game always runs its 60 fps mode and Asterwake does not hold frames, so it never drops to 30; the frame rate is less even and the game runs a little slower while under 60. Only with the 60 fps cap</string>
+    <string name="game_hold60_text">Off: the game drops to 30 fps when it cannot keep 60, as on the console. On: the game always runs its 60 fps mode and Evenwake does not hold frames, so it never drops to 30; the frame rate is less even and the game runs a little slower while under 60. Only with the 60 fps cap</string>
     <string name="game_present_only_note">Experimental for this game: the cap only limits how often the picture is shown, not the game itself. Expect bugs (for example the game running slower or faster).</string>
 
     <!-- second sweep: folders, packs, mapping, controls, profile -->
@@ -1765,8 +1765,8 @@
     <string name="npu_first">Before the first game</string>
     <string name="npu_refused">If the DSP session is denied</string>
     <string name="npu_kit_auto">Guides you through setup when needed. The Kit asks before each activation.</string>
-    <string name="npu_missing">Asterwake can’t verify this copy of %1$s. Get the official release (0.10.0 or later) from GitHub.</string>
-    <string name="npu_confirm">Android hides the DSP state. Confirm only if you verified “NPU on” since the last reboot. Asterwake will try the NPU now. If it’s off, your device may restart.</string>
+    <string name="npu_missing">Evenwake can’t verify this copy of %1$s. Get the official release (0.10.0 or later) from GitHub.</string>
+    <string name="npu_confirm">Android hides the DSP state. Confirm only if you verified “NPU on” since the last reboot. Evenwake will try the NPU now. If it’s off, your device may restart.</string>
     <string name="npu_stopped">The DSP is stopped.</string>
     <string name="npu_local">Built-in only</string>
     <string name="npu_other">Other app…</string>
@@ -1774,7 +1774,7 @@
     <string name="npu_get">Get Kit</string>
     <string name="npu_open">Open Kit</string>
     <string name="npu_absent">NPU setup needed\n\nFor this device, install %1$s 0.10.0 or later from GitHub. The app is optional.</string>
-    <string name="npu_switch">%1$s is installed. Run its check, then choose “Switch on”. Confirm in Asterwake only after the Kit shows “NPU on”.</string>
+    <string name="npu_switch">%1$s is installed. Run its check, then choose “Switch on”. Confirm in Evenwake only after the Kit shows “NPU on”.</string>
     <string name="npu_warning">Save your game first. Switching on the NPU can restart your device.</string>
     <string name="npu_graphics">Qualcomm’s DSP library loaded. The game still needs to verify access.</string>
     <string name="npu_picture_check">Choose a feature in %1$s. For frame generation, open the in-game panel to check motion processing.</string>
@@ -1795,7 +1795,7 @@
         <item>Intent</item>
         <item>URI</item>
     </string-array>
-    <string name="npu_included">Install %1$s 0.10.0 from Asterwake. Approve in Android. You can revoke install access afterward.</string>
+    <string name="npu_included">Install %1$s 0.10.0 from Evenwake. Approve in Android. You can revoke install access afterward.</string>
     <string name="npu_risk">The Kit needs root and weaker system protection. Stop if Check fails. After activation, run Self-test and Check QNN.</string>
     <string name="npu_support" translatable="false">Asterwake NPU</string>
     <string name="npu_support_note">Install optional NPU support (%1$s) once for all games. You can keep playing on the GPU.</string>
