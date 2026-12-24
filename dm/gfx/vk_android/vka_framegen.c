@@ -76,7 +76,7 @@ static int lsfg_frame(vka_img *window, uint64_t serial, const int *crop, double 
     return 0;
 }
 #else
-enum { NFG = 3 };
+enum { NFG = 4 };
 static struct {
     int state;                         // 0 not tried, 1 ready (modules loaded), -1 unavailable
     lsfg_modules mods;

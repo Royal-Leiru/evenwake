@@ -401,6 +401,7 @@ static int init_once(void) {
         V.draw_count && f2.features.drawIndirectFirstInstance && V.props.limits.maxDrawIndirectCount == UINT32_MAX;
     vka_visibility_setup(wait_mode);
     if (oq_mode) VLOG("query waits TU_OQ_WFI=%u, single-draw counts %s", wait_mode, V.query_draw_count ? "supported" : "off");
+    V.sync_copy = pdr.driverID == VK_DRIVER_ID_MESA_TURNIP && strstr(pdr.driverInfo, "[tu-sync-copy]") != NULL;
     V.sysmem_cache = pdr.driverID == VK_DRIVER_ID_MESA_TURNIP && strstr(pdr.driverInfo, "[tu-sysmem-v1]");
     V.scoped_map = VKA_ENV("DM_VK_TEX_SCOPED", 0);
     V.descriptor_join = VKA_ENV("DM_VK_IMG_SAMP_MEMO", 0);

@@ -62,7 +62,10 @@ void nxhost_set_window(ANativeWindow *w) {
 }
 
 // ---------- Swapchain ----------
-enum { NFRAME = 3, MAXIMG = 8, PQ = 8, PRING = 512 };
+// NFRAME: the copies to the screen in flight. Two game frames are on their way to the GPU's end at once, and frame generation makes two to four copies of each: with 3 slots a game
+// frame's own copy waited for the GPU to finish the frame before it (22 to 28 ms on the present thread in Ocarina of Time on the AYN Thor), and the replay, which waits for the
+// present before the next frame's gate (vka_present_settle), with it: the GPU stood idle about 5 ms a frame
+enum { NFRAME = 8, MAXIMG = 8, PQ = 8, PRING = 512 };
 static ANativeWindow *g_win; static VkSurfaceKHR g_surf; static VkSwapchainKHR g_swap; static VkFormat g_swap_fmt; static VkExtent2D g_ext;
 static VkImage g_simg[MAXIMG]; static VkSemaphore g_sdone[MAXIMG]; static uint32_t g_nimg;
 static struct { VkCommandBuffer cb; VkFence fence; VkSemaphore acq; vka_img *held; int used; } g_fr[NFRAME];
@@ -703,7 +706,11 @@ static int swap_create(void) {
         else { g_dev_refused = 1; VRED_ONCE("device scaling: buffer %ux%u outside the surface's %ux%u..%ux%u: the present scales (bilinear)", bw, bh, caps.minImageExtent.width, caps.minImageExtent.height,
                        caps.maxImageExtent.width, caps.maxImageExtent.height); }
     }
-    uint32_t n = caps.minImageCount < 3 ? 3 : caps.minImageCount; if (caps.maxImageCount && n > caps.maxImageCount) n = caps.maxImageCount; if (n > MAXIMG) n = MAXIMG;
+    uint32_t n = caps.minImageCount < 3 ? 3 : caps.minImageCount;
+    // With frame generation the screen holds more images: those of two game frames under way, and those with a later time on them. DM_LSFG_IMAGES=<n> (0-4, read when the swapchain is
+    // made): images more than without it, default 3
+    if (VKA_ENV("DM_LSFG", 0)) { int more = VKA_ENV("DM_LSFG_IMAGES", 3); n += (uint32_t)(more < 0 ? 0 : more > 4 ? 4 : more); }
+    if (caps.maxImageCount && n > caps.maxImageCount) n = caps.maxImageCount; if (n > MAXIMG) n = MAXIMG;
     VkCompositeAlphaFlagBitsKHR ca = caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR ? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR :
                                      caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR ? VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR : (VkCompositeAlphaFlagBitsKHR)(caps.supportedCompositeAlpha & -caps.supportedCompositeAlpha);
     VkSwapchainKHR old = g_swap;
@@ -884,6 +891,13 @@ uint64_t nxhost_game_present(void) { return atomic_load_explicit(&g_last_game_pr
 // A frame whose submissions are all on the queue already, with DM_VK_PRESENT_ORDER on (the default): its copy (and frame generation's work) need no wait for it (see present_one)
 // (Not with the test switch DM_VK_TEST_HANG set: its copy must wait for a timeline value)
 static int present_order(uint64_t fence) { return VKA_ENV("DM_VK_PRESENT_ORDER", 1) && !getenv("DM_VK_TEST_HANG") && fence <= __atomic_load_n(&V.tl_queued, __ATOMIC_ACQUIRE); }
+// Android's queueBuffer returns only when the image queued before is done on the GPU (BufferQueueProducer's throttle, for the API libvulkan connects with), so a game frame's second image
+// (frame generation) kept vkQueuePresentKHR, and with it the queue lock, for the rest of the frame's GPU work: 28 ms a frame in Ocarina of Time on the AYN Thor, 22 of them with the
+// replay waiting for the lock. The bundled Turnip hands an image over without touching the queue ("[tu-sync-copy]", tu_knl_kgsl.cc kgsl_copy_sync_payloads), so there the present is made
+// outside the lock, and the frame's copy counts as queued (present_copied) before it. DM_VK_PRESENT_FREE=0 (live): under the lock as on any other driver
+static int present_free(void) { return V.sync_copy && VKA_ENV("DM_VK_PRESENT_FREE", 1); }
+static void present_copied(uint64_t ticket);
+static VkFence g_prev_copy;   // the fence of the copy presented last (a slot's: signalled or in use for NFRAME presents)
 static int present_one(const pq_item *it, int generated) {
     if (!g_surf || vka_hung()) return 0;
     { static int rw = -1; int w = rot_wanted(); if (rw >= 0 && w != rw) { VLOG("DM_VK_PRETRANSFORM=%d: new swapchain", w); g_recreate = 1; } rw = w; }
@@ -1039,8 +1053,16 @@ static int present_one(const pq_item *it, int generated) {
           VRED("DM_VK_TEST_HANG=%d: present ticket %llu waits for fence %llu (%llu handed to the queue)", mode, (unsigned long long)it->ticket, (unsigned long long)wv[1], (unsigned long long)V.tl_queued); } }
     void vka_qhold_add(int k, uint64_t ns); uint64_t th0 = now_ns();
     r = vka_hung() ? VK_ERROR_DEVICE_LOST : vk.vkQueueSubmit(V.q, 1, &si, g_fr[k].fence);
-    uint64_t th1 = now_ns();
+    uint64_t th1 = now_ns(); int freed = !r && present_free();
     VkResult pr = r;
+    if (freed) {
+        pthread_mutex_unlock(&V.qmu);
+        if (!generated) present_copied(it->ticket);
+        // An image that follows another of the same game frame is timed from when that one could be shown: the frame's end on the GPU, which this present waits for either way
+        if (g_fg_on && !it->first && g_prev_copy && !vka_hung() && vk.vkWaitForFences(V.dev, 1, &g_prev_copy, VK_TRUE, 100000000ull) == VK_SUCCESS) {
+            uint64_t now = now_ns(); if (g_last_desired && g_last_desired < now) g_last_desired = now;
+        }
+    }
     if (!r) {
         // The image's desired present time, chosen here, after the waits above (the frame's timeline value, a gate, the queue lock) and the submission: chosen before them
         // it could be past already when presented (a wait of up to the gate's 30 ms on Turnip), and a failed submission advanced the next frame's time
@@ -1067,8 +1089,8 @@ static int present_one(const pq_item *it, int generated) {
     int accepted = pr == VK_SUCCESS || pr == VK_SUBOPTIMAL_KHR;
     if (it->ticket && accepted)
         atomic_store_explicit(&g_last_game_present, it->ticket, memory_order_relaxed);
-    vka_qhold_add(0, th1 - th0); vka_qhold_add(1, now_ns() - th1);
-    pthread_mutex_unlock(&V.qmu);
+    vka_qhold_add(0, th1 - th0); if (!freed) { vka_qhold_add(1, now_ns() - th1); pthread_mutex_unlock(&V.qmu); }
+    g_prev_copy = r ? VK_NULL_HANDLE : g_fr[k].fence;
     g_fr[k].held = im;
     if (!r) vka_ctl_shot_done(g_fr[k].fence);
     if (r == VK_ERROR_DEVICE_LOST || pr == VK_ERROR_DEVICE_LOST) vka_device_lost(r ? "the present's submission" : "vkQueuePresentKHR");
@@ -1085,6 +1107,9 @@ void vka_perf_thread(int nice); void vka_perf_frame(double period_s);   // vka_p
 // An image is reusable once its last reader is on V.q. Only a real present
 // advances g_pq_done, which also orders flush, frame history and queue gates.
 static uint64_t g_pq_released;
+static void present_copied(uint64_t ticket) {   // ticket's own copy is on the queue: its window image may be drawn to again, and a gate may be made (vka_present_settle)
+    pthread_mutex_lock(&g_pmu); if (ticket > g_pq_released) { g_pq_released = ticket; pthread_cond_broadcast(&g_pcv); } pthread_mutex_unlock(&g_pmu);
+}
 #ifdef NX_HEXAGON
 void vka_present_motion_ready(void) {
     pthread_mutex_lock(&g_pmu);
@@ -1116,6 +1141,17 @@ int vka_present_motion(int release, uint64_t deadline, int (*ready)(void)) {
 }
 #endif
 
+// Where the present thread's time goes, a line every 600 game frames (DM_LOG=present): from the frame's filling to its taking, frame generation's part, the generated images' presents,
+// the frame's own, and what the replay waited for them before a gate (vka_present_settle)
+static _Atomic uint64_t g_settle_ns;
+static void stage_note(uint64_t filled, uint64_t t0, uint64_t t1, uint64_t t2, uint64_t t3) {
+    static uint64_t n, sum[4], set0; sum[0] += filled && filled < t0 ? t0 - filled : 0; sum[1] += t1 - t0; sum[2] += t2 - t1; sum[3] += t3 - t2;
+    if (++n < 600) return;
+    uint64_t set = atomic_load(&g_settle_ns); double k = 1e6 * (double)n;
+    VLOGQ(present, "present stages, ms a game frame: taken %.2f after its filling, frame generation %.2f, generated images %.2f, the frame %.2f; the replay waited %.2f for presents before its gates",
+          sum[0] / k, sum[1] / k, sum[2] / k, sum[3] / k, (set - set0) / k);
+    n = 0; memset(sum, 0, sizeof sum); set0 = set;
+}
 static void *present_main(void *arg) {
     (void)arg; pthread_setname_np(pthread_self(), "vk-present"); vka_fp_host("vk-present"); vka_perf_thread(-8);
     pthread_mutex_lock(&g_pmu);
@@ -1124,26 +1160,29 @@ static void *present_main(void *arg) {
         if (g_win_ack != g_win_gen) { window_take(); continue; }
         pq_item it = g_pq[g_pq_read % PQ]; g_pq[g_pq_read % PQ].window = NULL; g_pq_read++;   // (the reference is ours now: a stale slot never hands it out twice)
         pthread_mutex_unlock(&g_pmu);
+        uint64_t st0 = now_ns(), st1, st2;
         vka_img *gen[VKA_FG_MAX]; double hold = 0, out_period = 0;   // frame generation: the images shown before this frame, each for hold seconds
         // (vka_fg_frame's work starts with a barrier: with DM_VK_PRESENT_ORDER it waits for the frame by the queue's order too, and its submission no longer blocks
         // the queue lock until the frame ends, which held the replay's next submissions back)
         double game_t = g_filled[it.ticket % PRING].n == it.ticket ? g_filled[it.ticket % PRING].ns / 1e9 : 0;
         vka_img *snapshot = NULL;
         int ng = g_surf ? vka_fg_frame(it.window, it.t.serial, it.has_crop ? it.crop : NULL, it.period, it.fence && present_order(it.fence) ? 0 : it.fence, (int)it.t.d.format, gen, &hold, &out_period, game_t, &snapshot) : 0;
-        double game_period = it.period;
+        double game_period = it.period; st1 = now_ns();
         g_fg_on = out_period > 0;
         if (out_period > 0) it.period = out_period;
         // The generated image is presented only after its source frame reaches the timeline.
-        uint64_t gen_fence = ng && VKA_ENV("DM_LSFG_GEN_PREWAIT", 1) ? it.fence : 0;
+        // With DM_VK_PRESENT_ORDER the queue's order gives that (every submission of the frame is on it, and the generated image's copy comes after them), without holding this thread
+        uint64_t gen_fence = ng && VKA_ENV("DM_LSFG_GEN_PREWAIT", !(it.fence && present_order(it.fence))) ? it.fence : 0;
         for (int g = 0; g < ng; g++) { pq_item gi = it; gi.src = gen[g]; gi.fit_w = it.has_crop && it.crop[2] > 0 && it.crop[3] > 0 ? it.crop[2] : (int)it.t.d.width; gi.fit_h = it.has_crop && it.crop[2] > 0 && it.crop[3] > 0 ? it.crop[3] : (int)it.t.d.height; gi.has_crop = 0; gi.ticket = 0; gi.fence = gen_fence; gi.hold = hold; gi.first = !g; present_one(&gi, 1); }
         if (snapshot) {
             vka_tex_drop(it.window);
             it.window = snapshot;
             it.has_crop = 0;  // the input copy already applied the crop
         }
-        it.first = !ng;
+        it.first = !ng; st2 = now_ns();
         it.hold = ng ? hold : game_period;
         int shown = present_one(&it, 0);
+        stage_note(g_filled[it.ticket % PRING].n == it.ticket ? g_filled[it.ticket % PRING].ns : 0, st0, st1, st2, now_ns());
         vka_tex_drop(it.window);   // each submitted reader now holds its own reference through its fence
         if (shown) {
             dm_guest_frame_tick();
@@ -1211,10 +1250,12 @@ void vka_present_settle(void) {
     double ms = present_gate_wait_ms();
     if (!(ms > 0) || vka_hung() || !VKA_ENV("DM_VK_GATE_AFTER_PRESENT", 1)) return;
     pthread_mutex_lock(&g_pmu);
-    if (g_thread_up && g_pq_done < g_pq_fill) {
+    if (g_thread_up && g_pq_done < g_pq_fill && g_pq_released < g_pq_fill) {
+        uint64_t w0 = now_ns();
         uint64_t ns = (uint64_t)((ms + 50.0) * 1e6); struct timespec dl; clock_gettime(CLOCK_REALTIME, &dl);
         dl.tv_sec += (time_t)(ns / 1000000000u); dl.tv_nsec += (long)(ns % 1000000000u); if (dl.tv_nsec >= 1000000000) { dl.tv_sec++; dl.tv_nsec -= 1000000000; }
-        while (g_thread_up && g_pq_done < g_pq_fill) if (pthread_cond_timedwait(&g_pcv, &g_pmu, &dl)) break;
+        while (g_thread_up && g_pq_done < g_pq_fill && g_pq_released < g_pq_fill) if (pthread_cond_timedwait(&g_pcv, &g_pmu, &dl)) break;
+        atomic_fetch_add(&g_settle_ns, now_ns() - w0);
     }
     pthread_mutex_unlock(&g_pmu);
 }

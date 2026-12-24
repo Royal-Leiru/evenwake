@@ -1329,6 +1329,10 @@ HLE_FORCE("_ZN2nn2fs15GetFileOpenModeENS0_10FileHandleE", "fsp-srv; the open mod
 #ifdef DM_NUP_ZSTD
 #include <sys/mman.h>
 unsigned long long ZSTD_getFrameContentSize(const void *src, size_t src_size);
+typedef struct ZSTD_DCtx_s ZSTD_DCtx;
+ZSTD_DCtx *ZSTD_createDCtx(void);
+size_t ZSTD_freeDCtx(ZSTD_DCtx *c), ZSTD_decompress_usingDict(ZSTD_DCtx *c, void *dst, size_t dst_cap, const void *src, size_t src_size, const void *dict, size_t dict_size);
+unsigned ZSTD_getDictID_fromFrame(const void *src, size_t src_size);
 static const uint8_t LB_KEY[4] = {0xa6, 0x01, 0x85, 0x02};
 static uint32_t lb_be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 static uint16_t lb_be16(const uint8_t *p) { return (uint16_t)(p[0] << 8 | p[1]); }
@@ -1468,6 +1472,32 @@ static int lb_anon_fd(void) {
     return fd;
 #endif
 }
+static uint8_t *rom_whole(const char *path, size_t *n) {   // a file of the game's mount, read through the calls the game makes; the caller holds g_labels_busy
+    uint64_t h = 0; int64_t zn = 0; size_t got = 0; uint8_t *z = NULL; *n = 0;
+    if (h_fs_OpenFile(&h, path, MODE_READ) != RES_OK) return NULL;
+    if (h_fs_GetFileSize(&zn, h) == RES_OK && zn > 0 && (z = malloc((size_t)zn)) && (h_fs_ReadFile(&got, h, 0, z, (size_t)zn) != RES_OK || got != (size_t)zn)) { free(z); z = NULL; }
+    h_fs_CloseFile(h); if (z) *n = got;
+    return z;
+}
+// The zstd dictionary a frame names: Pack/ZsDic.pack.zs beside the file (a plain zstd SARC of dictionaries: magic, then the ID). NULL: there is none; else its bytes, the caller frees *own
+static const uint8_t *zs_dictionary(const char *path, unsigned id, size_t *n, uint8_t **own) {
+    char dp[512]; const char *sl = strrchr(path, '/'); size_t zn, dir = sl ? (size_t)(sl + 1 - path) : 0; *own = NULL; *n = 0;
+    if (!sl || dir + 16 > sizeof dp) return NULL;
+    memcpy(dp, path, dir); strcpy(dp + dir, "ZsDic.pack.zs");
+    uint8_t *z = rom_whole(dp, &zn), *a = NULL; if (!z) return NULL;
+    unsigned long long an = ZSTD_getFrameContentSize(z, zn);
+    size_t dn = an >= 0x20 && an < (64ull << 20) && (a = malloc((size_t)an)) ? ZSTD_decompress(a, (size_t)an, z, zn) : 0; free(z); *own = a;
+    if (!a || ZSTD_isError(dn) || dn != an || memcmp(a, "SARC", 4)) return NULL;
+    uint32_t hs = a[4] | a[5] << 8, data, nf; memcpy(&data, a + 12, 4);
+    if (hs + 12u > dn || memcmp(a + hs, "SFAT", 4)) return NULL;
+    nf = a[hs + 6] | a[hs + 7] << 8; if (hs + 12ull + 16ull * nf > dn) return NULL;
+    for (uint32_t i = 0; i < nf; i++) {
+        uint32_t e[4], w[2]; memcpy(e, a + hs + 12 + 16 * i, 16);
+        if (e[3] < e[2] || e[3] - e[2] < 8 || (uint64_t)data + e[3] > dn) continue;
+        memcpy(w, a + data + e[2], 8); if (w[0] == 0xec30a437u && w[1] == id) { *n = e[3] - e[2]; return a + data + e[2]; }
+    }
+    return NULL;
+}
 // Ocarina of Time's grass density (oot_turf.c, DM_OOT_TURF_DENSITY): its foliage archive is patched and served the same way
 int oot_turf_wants(const char *path) __attribute__((weak)), oot_turf_patch(const char *path, uint8_t *a, size_t an) __attribute__((weak));
 static int labels_open(const char *path, int mode) {
@@ -1478,14 +1508,14 @@ static int labels_open(const char *path, int mode) {
         size_t pl = strlen(path); if (pl < 9 || strcmp(path + pl - 9, ".bfarc.zs") || !strstr(path, "/Font/")) return -1;   // content:/Font/Font.Nin_Ounce_NVN2.bfarc.zs
     }
     const char *what = turf ? "grass density" : "Xbox button labels";
-    g_labels_busy = 1; int fd = -1; uint8_t *z = NULL, *a = NULL, *o = NULL; uint64_t h = 0; int64_t zn = 0;
-    if (h_fs_OpenFile(&h, path, MODE_READ) != RES_OK) goto out;
-    if (h_fs_GetFileSize(&zn, h) != RES_OK || zn <= 0 || !(z = malloc((size_t)zn))) { h_fs_CloseFile(h); goto out; }
-    size_t got = 0; Result r = h_fs_ReadFile(&got, h, 0, z, (size_t)zn); h_fs_CloseFile(h);
-    if (r != RES_OK || got != (size_t)zn) goto out;
-    unsigned long long an = ZSTD_getFrameContentSize(z, (size_t)zn);
+    g_labels_busy = 1; int fd = -1; size_t zn = 0; uint8_t *z = rom_whole(path, &zn), *a = NULL, *o = NULL, *own = NULL;
+    if (!z) goto out;
+    unsigned long long an = ZSTD_getFrameContentSize(z, zn);
     if (an == 0 || an >= (1ull << 31) || !(a = malloc((size_t)an))) { LOG("[RED] %s: %s has no usable size in its zstd frame: served as it is", what, path); goto out; }
-    size_t dn = ZSTD_decompress(a, (size_t)an, z, (size_t)zn);
+    unsigned did = ZSTD_getDictID_fromFrame(z, zn); size_t dcn = 0, dn; const uint8_t *dc = did ? zs_dictionary(path, did, &dcn, &own) : NULL;
+    if (did && !dc) { LOG("[RED] %s: %s needs zstd dictionary %u, which the game's ZsDic pack does not give: served as it is", what, path, did); goto out; }
+    ZSTD_DCtx *dx = ZSTD_createDCtx(); if (!dx) goto out;
+    dn = ZSTD_decompress_usingDict(dx, a, (size_t)an, z, zn, dc, dcn); ZSTD_freeDCtx(dx);
     if (ZSTD_isError(dn) || dn != an) { LOG("[RED] %s: %s does not decompress (%s): served as it is", what, path, ZSTD_isError(dn) ? ZSTD_getErrorName(dn) : "short"); goto out; }
     int nf = turf ? oot_turf_patch(path, a, dn) : lb_patch_archive(a, dn, labels_on());
     if (!nf) { if (!turf) LOGQ(fs, "Xbox button labels: no button font in %s", path); goto out; }
@@ -1501,7 +1531,7 @@ static int labels_open(const char *path, int mode) {
     for (size_t put = 0; put < w;) { ssize_t k = write(fd, o + put, w - put); if (k <= 0) { close(fd); fd = -1; goto out; } put += (size_t)k; }
     if (!turf) LOGQ(fs, "Xbox button labels: %s served with %s swapped in %d font(s)", path, labels_on() == 2 ? "X/Y" : "A/B and X/Y", nf);
 out:
-    free(z); free(a); free(o); g_labels_busy = 0;
+    free(z); free(a); free(o); free(own); g_labels_busy = 0;
     return fd;
 }
 #else
