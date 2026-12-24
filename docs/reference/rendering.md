@@ -2099,7 +2099,14 @@ The slot is freed by the waiter when the compile finished in time, else by the c
 
 - **Symptom:** with frame generation on, black bands flash in some presented frames.
 - **Cause:** a generated image could reach the present before its source game frame had finished on the GPU.
-- **Fix:** general, `DM_LSFG_GEN_PREWAIT` (on by default; `vka_present.c` `present_main`, `present_one`): each generated present carries its source frame's timeline fence.
+- **Fix:** general, `DM_LSFG_GEN_PREWAIT` (`vka_present.c` `present_main`, `present_one`): each generated present waits for its source frame's timeline fence. Off by default for a frame copied by the queue's order (`DM_VK_PRESENT_ORDER`): its copy is behind the frame's work and the barrier on the GPU, so the CPU wait only delayed the next frame.
+
+### Frame generation holds the next frame back
+
+- **Symptom:** with frame generation on, the game itself runs slower by far more than frame generation's GPU work: Ocarina of Time on the AYN Thor lost 5 ms a frame for 1.07 ms of GPU work. The pace cost line shows the submissions waiting for the queue lock while `vkQueuePresentKHR` holds it.
+- **Cause:** Android's `queueBuffer` returns only when the image queued before it is done on the GPU. The second image of a game frame therefore kept `vkQueuePresentKHR` for the rest of that frame's GPU work (28 ms), and the queue lock with it: every submission of the next frame waited (22 ms). Turnip's release of an image to Android was an empty submission on the queue, so the present could not leave the lock.
+- **Fix:** the bundled Turnip copies the semaphore's payload instead of submitting (`tu_knl_kgsl.cc` `kgsl_copy_sync_payloads`, driver info `[tu-sync-copy]`). With it the present runs outside the lock and the frame's copy counts as queued before it (`vka_present.c` `present_free`, `present_copied`; `DM_VK_PRESENT_FREE`). Eight copies may be under way, and the swapchain has `DM_LSFG_IMAGES` more images while frame generation is on. The second image is timed from the end of its frame on the GPU.
+- **Check:** (AYN Thor, Kokiri Forest beside Saria, 540p to 720p, frame generation 2x) 22.2 to 24.9 fps before frame generation with the same GPU time (37.5 ms), 1 % low 17 to 20 fps; with frame generation off 25.1. The replay waits 0.0 ms for the queue lock.
 
 ### Pipeline prepare and low memory
 

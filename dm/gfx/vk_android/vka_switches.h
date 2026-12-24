@@ -32,7 +32,8 @@
     X(DM_LSFG_DUMP,              0, live, present, "", 0, "=<n>: the next n game frames that generate write the frame generation chain's images (inputs, flow input,...") \
     X(DM_LSFG_FIT,               1, live, present, "", 0, "0: frame generation's chain keeps the size of the game's picture (the window texture's crop) when the screen...") \
     X(DM_LSFG_FLOW,              VKS_AT_USE, live, present, "", 0, "=<pct>: frame generation's motion estimation resolution in % (25-100; 0 auto, the game's own resolution); the...") \
-    X(DM_LSFG_GEN_PREWAIT,       1, live, present, "", 0, "Present generated images after their game frame reaches its timeline fence.") \
+    X(DM_LSFG_GEN_PREWAIT,       VKS_AT_USE, live, present, "", 0, "1: present generated images after a CPU wait for their game frame's fence (default 0 when the queue's order gives it, else 1)") \
+    X(DM_LSFG_IMAGES,            3, live, present, "", 0, "=<0-4>: more swapchain images while frame generation is on, read when the swapchain is made") \
     X(DM_LSFG_GPUTIME,           1, live, present, "", 0, "0: no GPU timestamps around frame generation; with them, every 600 game frames that generate the log gets...") \
     X(DM_LSFG_MIN_FPS,           30, live, present, "", 0, "=<fps>: for a game whose speed follows its measured frame rate (fps_decouple), frame generation only runs...") \
     X(DM_LSFG_MULT,              VKS_AT_USE, live, present, "", 0, "=<n>: frame generation's frames per game frame, 2 to 4; the launcher sets it") \
@@ -380,6 +381,7 @@
     X(DM_VK_PREPARE_MAX_S,       0, restart, pso, "", 0, "=<s>: the longest the boot hold (DM_VK_PREPARE) keeps the game waiting; then the prewarm threads go on beside...") \
     X(DM_VK_PREPARE_SHOW_MS,     1000, live, pso, "", 0, "=<ms>: how long the boot hold must run before the host reports it to the launcher...") \
     X(DM_VK_PREPARE_SLOTS,       VKS_AT_USE, live, pso, "", 0, "=<n>: background compiles at once during the boot hold (DM_VK_PREPARE), when more than DM_VK_PSO_SLOTS's own;...") \
+    X(DM_VK_PRESENT_FREE,        1, live, present, "", 0, "0: vkQueuePresentKHR inside the queue lock again, with the bundled Turnip that can present without a submission") \
     X(DM_VK_PRESENT_GATE_WAIT,   VKS_AT_USE, live, present, "", 0, "=<ms> (30 on Turnip, 150 there with DM_VK_RC_GPU=1, else 0): the longest a present waits until no gate is pending, so its copy is not held back in the driver's...") \
     X(DM_VK_PRESENT_NEAREST,     0, live, present, "", 0, "1: the picture is scaled to the window with nearest neighbor instead of smooth filtering; the launcher's...") \
     X(DM_VK_PRESENT_OWNFMT,      1, live, present, "", 0, "0: makes the present read a window texture that shares its image with another format in the image's format...") \

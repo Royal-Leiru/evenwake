@@ -155,6 +155,7 @@ DM_LSFG_FIT	developer	Performance			text			both
 DM_LSFG_FLOW	developer	Performance			text			both							
 DM_LSFG_GEN_PREWAIT	developer	Performance			text			both							
 DM_LSFG_GPUTIME	developer	Diagnostics			text			both							
+DM_LSFG_IMAGES	developer	Performance			text			both							
 DM_LSFG_MIN_FPS	advanced	Performance	Frame generation floor	generated frames look bad when the game runs slowly (raise it); 0 always generates	number	0..120 fps|0,30,45,60	30 fps	game							
 DM_LSFG_MULT	developer	Performance			text			both							
 DM_LSFG_NPU	developer	Performance			text			both							
@@ -350,6 +351,7 @@ DM_OOT_SHADOW_RANGE	friendly	Graphics	Shadow range	the game is slow in a field o
 DM_OOT_SHORT_YIELD	developer	Game			text			both							
 DM_OOT_TEXTURE_POOL_X2	developer	Memory			text			both							
 DM_OOT_TURF_DENSITY	friendly	Graphics	Grass density	the game is slow where there is a lot of grass (thinner grass)	choice	Dense (75%)=75;Medium (50%)=50;Thin (35%)=35	Full (the game's own)	game	Grass blades stand further apart.			0400486024DEC000	slow;fps;lag		
+DM_OOT_TURF_LOG	developer	Diagnostics			text			both							
 DM_OOT_WIDE_KEEP	developer	Diagnostics			text			both							
 DM_OPMODE	developer	Game			text			both							
 DM_OVERLAY	developer	Game			text			both							
@@ -847,6 +849,7 @@ DM_VK_PREPARE_CLOCK	developer	Graphics			text		1: the guest clock stands still w
 DM_VK_PREPARE_MAX_S	developer	Graphics			text		0: no limit (upstream: 90 s); the wait ends when the list is done	both							
 DM_VK_PREPARE_SHOW_MS	developer	Graphics			text		1000 ms	both							
 DM_VK_PREPARE_SLOTS	developer	Graphics			text		4 compiles at once while the game waits (Turnip: its own 1 unless set)	both							
+DM_VK_PRESENT_FREE	developer	Performance			text			both							
 DM_VK_PRESENT_GATE_WAIT	developer	Performance			text		30 ms with Turnip (150 ms with GPU occlusion culling on), 0 (off) with other drivers	both							
 DM_VK_PRESENT_NEAREST	developer	Performance			text			both							
 DM_VK_PRESENT_ORDER	developer	Performance			text			both							

@@ -39,10 +39,22 @@ Rows you set are written into the log of the next run (`[adv]` lines), so a shar
 - **What to expect:** shadows end nearer Link; at Short and Very short distant shadows stop at a line, and the title screen and viewer show a line at any value.
 - **Default:** Auto.
 
+### Shadow layers
+- **What it does:** Ocarina of Time only. Draws the moving shadows in two layers or one instead of the game's three.
+- **When to toggle:** the game is slow in a field or town, together with a shorter Shadow range.
+- **What to expect:** the shadows near Link are coarser where one layer covers more ground. In Kokiri Forest no gain was measured beyond the shorter range's.
+- **Default:** Auto.
+
 ### Foliage distance
 - **What it does:** Ocarina of Time only. Scales how far grass, bushes and small trees are drawn: 75, 50 or 35 % of the game's distances. Also an in-game slider.
 - **When to toggle:** the game is slow where there is a lot of vegetation. Not measured to lower the object count in the first test; tell us what you see.
 - **What to expect:** vegetation ends nearer and appears as you walk, with its shadows.
+- **Default:** Auto.
+
+### Grass density
+- **What it does:** Ocarina of Time only. Draws 75, 50 or 35 % of the game's blades of grass. It takes effect at the next game start.
+- **When to toggle:** the game is slow where there is a lot of grass.
+- **What to expect:** the grass is thinner everywhere; its colour and the ground under it stay.
 - **Default:** Auto.
 
 ### Model detail distance
