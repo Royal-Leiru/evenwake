@@ -30,7 +30,7 @@
 enum { DS_NUM = 0x250, DS_SPLITS = 0x330, DS_MAXNUM = 0x388, SH_MAX = 4, SH_NSEEN = 16 };
 
 // Depth shadows whose splits we wrote: the game's own values and ours (n + 1 each)
-typedef struct { uint64_t ds; int n; float orig[SH_MAX + 1], wrote[SH_MAX + 1]; } sh_seen_t;
+typedef struct { uint64_t ds; int n, m; float orig[SH_MAX + 1], wrote[SH_MAX + 1]; } sh_seen_t;
 static sh_seen_t g_seen[SH_NSEEN];
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static float g_logged_range = -1, g_logged_last = -1;   // the last range and game split logged (under g_lock): each new pair is logged once
@@ -59,6 +59,13 @@ static void shadow_splits(const float *src, int n, double range, float *out) {
     }
 }
 
+// DM_OOT_SHADOW_CASCADES=<1..3> (read at every fit, as the range): fewer cascades than the game's. The fit loads the count right after this gate, and everything after it takes the
+// cascades from there: the last ones are neither fitted nor drawn, and the one that is now last ends where the range (or the game's own last split) does
+static int shadow_cascades(int n) {
+    const char *e = getenv("DM_OOT_SHADOW_CASCADES"); int v = e && *e && !e[1] ? *e - '0' : 0;
+    return v >= 1 && v < n ? v : n;
+}
+
 static int same(const float *a, const float *b, int n) { return !memcmp(a, b, (size_t)(n + 1) * sizeof *a); }
 
 static void fit(uint64_t ds) {
@@ -71,6 +78,7 @@ static void fit(uint64_t ds) {
     if (n < 1) n = 1;   // as the fit clamps it: at least one cascade, at most the cascades made
     if (max < n) n = max;
     if (n < 1 || n > SH_MAX || !sp || (sp & 3)) return;
+    if (max > SH_MAX) max = SH_MAX;
     float cur[SH_MAX + 1] = {0};
     for (int i = 0; i <= n; i++) {
         cur[i] = rdf(sp + 4 * (uint64_t)i);
@@ -83,22 +91,26 @@ static void fit(uint64_t ds) {
         if (g_seen[k].ds == ds) s = &g_seen[k];
         else if (!g_seen[k].ds && !slot) slot = &g_seen[k];
     }
-    const float *src = s && s->n == n && same(cur, s->wrote, n) ? s->orig : cur;   // still our values: the game's own are the ones we kept
-    float out[SH_MAX + 1] = {0};
-    shadow_splits(src, n, range, out);
-    if (g_nlogged < 32 && ((float)range != g_logged_range || src[n] != g_logged_last)) {
-        g_nlogged++; g_logged_range = (float)range; g_logged_last = src[n];
+    const float *src = s && s->m == n && same(cur, s->wrote, n) ? s->orig : cur;   // still our values: the game's own are the ones we kept
+    int own = src == cur ? n : s->n, m = shadow_cascades(own);   // the game's cascades, and ours
+    float out[SH_MAX + 1] = {0}, last[SH_MAX + 1];
+    memcpy(last, src, sizeof last); last[m] = src[own];   // fewer cascades reach as far as the game's did, and then the range
+    shadow_splits(last, m, range, out);
+    if (g_nlogged < 32 && ((float)range + m * 1e5f != g_logged_range || src[own] != g_logged_last)) {
+        g_nlogged++; g_logged_range = (float)range + m * 1e5f; g_logged_last = src[own];
         char a[96] = "", b[96] = "";
-        for (int i = 0, la = 0, lb = 0; i <= n; i++) { la += snprintf(a + la, sizeof a - la, " %.1f", src[i]); lb += snprintf(b + lb, sizeof b - lb, " %.1f", out[i]); }
-        LOGQ(misc, "oot shadow: %d cascades, the game's splits%s -> %s (shadow range %.0f)", n, a, same(out, src, n) ? "kept" : b + 1, range);
+        for (int i = 0, la = 0; i <= own; i++) la += snprintf(a + la, sizeof a - la, " %.1f", src[i]);
+        for (int i = 0, lb = 0; i <= m; i++) lb += snprintf(b + lb, sizeof b - lb, " %.1f", out[i]);
+        LOGQ(misc, "oot shadow: %d cascades, the game's splits%s -> %d:%s (shadow range %.0f)", own, a, m, b, range);
     }
-    if (!same(out, cur, n))
-        for (int i = 0; i <= n; i++) wrf(sp + 4 * (uint64_t)i, out[i]);
-    if (same(out, src, n)) {   // the game's own values in place: nothing to remember
+    if (m != n) memcpy((void *)(uintptr_t)(ds + DS_NUM), &m, 4);
+    if (m != n || !same(out, cur, m))
+        for (int i = 0; i <= m; i++) wrf(sp + 4 * (uint64_t)i, out[i]);
+    if (m == own && same(out, src, own)) {   // the game's own values in place: nothing to remember
         if (s) s->ds = 0;
     } else {
         if (!s) s = slot ? slot : &g_seen[(ds >> 4) % SH_NSEEN];
-        s->ds = ds; s->n = n;
+        s->ds = ds; s->n = own; s->m = m;
         memmove(s->orig, src, sizeof s->orig);
         memcpy(s->wrote, out, sizeof s->wrote);
     }

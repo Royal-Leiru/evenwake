@@ -1468,20 +1468,27 @@ static int lb_anon_fd(void) {
     return fd;
 #endif
 }
+// Ocarina of Time's grass density (oot_turf.c, DM_OOT_TURF_DENSITY): its foliage archive is patched and served the same way
+int oot_turf_wants(const char *path) __attribute__((weak)), oot_turf_patch(const char *path, uint8_t *a, size_t an) __attribute__((weak));
 static int labels_open(const char *path, int mode) {
-    if (g_labels_busy || !labels_on() || (mode & (MODE_WRITE | MODE_APPEND))) return -1;
-    size_t pl = strlen(path); if (pl < 9 || strcmp(path + pl - 9, ".bfarc.zs") || !strstr(path, "/Font/")) return -1;   // content:/Font/Font.Nin_Ounce_NVN2.bfarc.zs
+    if (g_labels_busy || (mode & (MODE_WRITE | MODE_APPEND))) return -1;
+    int turf = &oot_turf_wants && &oot_turf_patch && oot_turf_wants(path);
+    if (!turf) {
+        if (!labels_on()) return -1;
+        size_t pl = strlen(path); if (pl < 9 || strcmp(path + pl - 9, ".bfarc.zs") || !strstr(path, "/Font/")) return -1;   // content:/Font/Font.Nin_Ounce_NVN2.bfarc.zs
+    }
+    const char *what = turf ? "grass density" : "Xbox button labels";
     g_labels_busy = 1; int fd = -1; uint8_t *z = NULL, *a = NULL, *o = NULL; uint64_t h = 0; int64_t zn = 0;
     if (h_fs_OpenFile(&h, path, MODE_READ) != RES_OK) goto out;
     if (h_fs_GetFileSize(&zn, h) != RES_OK || zn <= 0 || !(z = malloc((size_t)zn))) { h_fs_CloseFile(h); goto out; }
     size_t got = 0; Result r = h_fs_ReadFile(&got, h, 0, z, (size_t)zn); h_fs_CloseFile(h);
     if (r != RES_OK || got != (size_t)zn) goto out;
     unsigned long long an = ZSTD_getFrameContentSize(z, (size_t)zn);
-    if (an == 0 || an >= (1ull << 31) || !(a = malloc((size_t)an))) { LOG("[RED] Xbox button labels: %s has no usable size in its zstd frame: served as it is", path); goto out; }
+    if (an == 0 || an >= (1ull << 31) || !(a = malloc((size_t)an))) { LOG("[RED] %s: %s has no usable size in its zstd frame: served as it is", what, path); goto out; }
     size_t dn = ZSTD_decompress(a, (size_t)an, z, (size_t)zn);
-    if (ZSTD_isError(dn) || dn != an) { LOG("[RED] Xbox button labels: %s does not decompress (%s): served as it is", path, ZSTD_isError(dn) ? ZSTD_getErrorName(dn) : "short"); goto out; }
-    int nf = lb_patch_archive(a, dn, labels_on());
-    if (!nf) { LOGQ(fs, "Xbox button labels: no button font in %s", path); goto out; }
+    if (ZSTD_isError(dn) || dn != an) { LOG("[RED] %s: %s does not decompress (%s): served as it is", what, path, ZSTD_isError(dn) ? ZSTD_getErrorName(dn) : "short"); goto out; }
+    int nf = turf ? oot_turf_patch(path, a, dn) : lb_patch_archive(a, dn, labels_on());
+    if (!nf) { if (!turf) LOGQ(fs, "Xbox button labels: no button font in %s", path); goto out; }
     size_t nb = (dn + 131071) / 131072, on = 4 + 1 + 8 + nb * 3 + dn, w = 0; if (!(o = malloc(on))) goto out;   // a zstd frame of raw blocks
     o[0] = 0x28; o[1] = 0xb5; o[2] = 0x2f; o[3] = 0xfd; o[4] = 0xe0; w = 5;   // magic; single segment, an 8-byte content size
     for (int i = 0; i < 8; i++) o[w++] = (uint8_t)((unsigned long long)dn >> (8 * i));
@@ -1492,7 +1499,7 @@ static int labels_open(const char *path, int mode) {
     fd = lb_anon_fd();
     if (fd < 0 || fd >= (int)sizeof g_fmode) { if (fd >= 0) close(fd); fd = -1; goto out; }
     for (size_t put = 0; put < w;) { ssize_t k = write(fd, o + put, w - put); if (k <= 0) { close(fd); fd = -1; goto out; } put += (size_t)k; }
-    LOGQ(fs, "Xbox button labels: %s served with %s swapped in %d font(s)", path, labels_on() == 2 ? "X/Y" : "A/B and X/Y", nf);
+    if (!turf) LOGQ(fs, "Xbox button labels: %s served with %s swapped in %d font(s)", path, labels_on() == 2 ? "X/Y" : "A/B and X/Y", nf);
 out:
     free(z); free(a); free(o); g_labels_busy = 0;
     return fd;

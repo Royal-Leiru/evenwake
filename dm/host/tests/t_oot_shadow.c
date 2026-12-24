@@ -73,11 +73,27 @@ static void check(int which) {   // 0 unset, 1 "", 2 "0", 3 junk, 4 "5" (below 1
     make(3, 0); gate(); assert(is(2, 32, 64, 3000));
 }
 
+static int count(void) { int n; memcpy(&n, ds + DS_NUM, 4); return n; }
+static void game_frame(int n) { memcpy(ds + DS_NUM, &n, 4); copy(); }   // the game's own per-frame copy: the count and the splits
+static void cascades(void) {   // DM_OOT_SHADOW_CASCADES: fewer cascades, alone and with a range, while the game copies its own values each frame and while it does not
+    g_nmod = 1; strcpy(g_mod[0].name, "main"); strcpy(g_mod[0].build_id, OOT_MAIN_BUILD); unsetenv("DM_OOT_SHADOW_RANGE");
+    static const char *off[] = {"", "0", "3", "4", "9", "x", "20"};
+    for (size_t i = 0; i < sizeof off / sizeof *off; i++) { setenv("DM_OOT_SHADOW_CASCADES", off[i], 1); make(3, 3); gate(); assert(count() == 3 && is(2, 32, 64, 3000)); }
+    setenv("DM_OOT_SHADOW_CASCADES", "2", 1); make(3, 3);
+    for (int i = 0; i < 100; i++) { if (i & 1) game_frame(3); gate(); assert(count() == 2 && splits[0] == 2 && splits[1] == 32 && splits[2] == 3000); }   // reaches as far as the game's three
+    setenv("DM_OOT_SHADOW_RANGE", "50", 1);
+    for (int i = 0; i < 100; i++) { if (i & 1) game_frame(3); gate(); assert(count() == 2 && splits[0] == 2 && splits[1] == 26 && splits[2] == 50); }
+    setenv("DM_OOT_SHADOW_CASCADES", "1", 1); gate(); assert(count() == 1 && splits[0] == 2 && splits[1] == 50);
+    unsetenv("DM_OOT_SHADOW_CASCADES"); gate(); assert(count() == 3 && is(2, 18, 34, 50));   // the game did not copy: its own count and splits come back
+    unsetenv("DM_OOT_SHADOW_RANGE"); gate(); assert(count() == 3 && is(2, 32, 64, 3000));
+    setenv("DM_OOT_SHADOW_CASCADES", "2", 1); make(1, 1); gate(); assert(count() == 1 && splits[0] == 2 && splits[1] == 32);   // the game has fewer already
+}
+
 int main(void) {
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 11; i++) {
         pid_t child = fork();
         assert(child >= 0);
-        if (!child) { check(i); _exit(0); }
+        if (!child) { if (i < 10) check(i); else cascades(); _exit(0); }
         int status;
         assert(waitpid(child, &status, 0) == child);
         if (!WIFEXITED(status) || WEXITSTATUS(status)) {
@@ -85,6 +101,6 @@ int main(void) {
             return 1;
         }
     }
-    puts("oot shadow: 10 shadow range cases passed");
+    puts("oot shadow: 10 shadow range cases and the cascade counts passed");
     return 0;
 }
