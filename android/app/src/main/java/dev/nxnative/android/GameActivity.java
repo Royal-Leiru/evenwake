@@ -599,6 +599,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             if (!isEmpty(seed)) { copyTree(seed, dir); saveHow = "seeded"; return dir; }
             return dir;
         } catch (IOException | RuntimeException e) {
+            android.util.Log.e("nxnative", "The start failed", e);
             if (e instanceof SaveLocked) throw (SaveLocked) e;
             saveNote = "save folder " + dir + " unusable (" + e.getMessage() + "), using the app's private folder";
             saveHow = isEmpty(priv) ? "new" : "existing";
@@ -1330,6 +1331,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             ui.postDelayed(this::tail, 500);
             ui.postDelayed(this::fpsTick, 500);
         } catch (IOException | RuntimeException e) {
+            android.util.Log.e("nxnative", "The start failed", e);
             fail(String.valueOf(e.getMessage()));
         } finally {
             if (nx != null) try { nx.close(); } catch (IOException ignored) {}
