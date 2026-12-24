@@ -19,7 +19,7 @@ public final class UpdateCheckJvmTest {
 
     static String v(int[] x) { return x == null ? null : UpdateCheck.text(x); }
 
-    static final String HEX = "ad232b1c519e8f14d1f6dbeaa2569847002714306bc93f18924dd3a7e8abe23e";
+    static final String HEX = "63605ddac0329c18a9eab5995aac15a7897734a9ccd0cbe8f79c082d3f4d9fb4";
 
     static UpdateCheck.Asset apk(String tag) {
         return new UpdateCheck.Asset("banana-native-" + tag + ".apk", "https://github.com/moceure/BananaNative/releases/download/" + tag + "/banana-native-" + tag + ".apk", 123456789, "sha256:" + HEX);

@@ -32,8 +32,9 @@ The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor, held at a stead
 | Link's porch | 30.0 | 60.0 | 22.2 |
 | Link's house | 30.0 | 60.0 | 24.4 |
 
-The heaviest forest view found ran at 29.6. **Hyrule Field, Castle Town and the dungeons have not been measured.** No other
-device has been tested. The picture is softer than on a Switch 2: 442 to 540 lines, scaled up. More in the
+The heaviest forest view found ran at 29.6. One short look at Hyrule Field
+at night, with the limit raised to 60 and frame generation off, ran at 33 to 34. **Castle Town and the dungeons have not
+been measured.** No other device has been tested. The picture is softer than on a Switch 2: 442 to 540 lines, scaled up. More in the
 [game notes](dm/games/0400486024DEC000/README.md).
 
 ## Install

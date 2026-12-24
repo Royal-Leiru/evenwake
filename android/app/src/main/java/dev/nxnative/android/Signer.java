@@ -12,7 +12,7 @@ import java.security.NoSuchAlgorithmException;
  */
 final class Signer {
     /** SHA-256 of the release signing certificate (DER), lower-case hex: read from the published v0.1.0 release APK (apksigner verify --print-certs), public data */
-    static final String OFFICIAL = "ad232b1c519e8f14d1f6dbeaa2569847002714306bc93f18924dd3a7e8abe23e";
+    static final String OFFICIAL = "63605ddac0329c18a9eab5995aac15a7897734a9ccd0cbe8f79c082d3f4d9fb4";
 
     private Signer() {}
 

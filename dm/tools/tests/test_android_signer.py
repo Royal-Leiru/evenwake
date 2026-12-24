@@ -11,7 +11,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 SRC = REPO / 'android/app/src/main/java/dev/nxnative/android/Signer.java'
 TEST = REPO / 'android/app/src/jvmtest/java/dev/nxnative/android/SignerJvmTest.java'
-OFFICIAL = 'ad232b1c519e8f14d1f6dbeaa2569847002714306bc93f18924dd3a7e8abe23e'   # the v0.1.0 release APK's certificate (apksigner verify --print-certs)
+OFFICIAL = '63605ddac0329c18a9eab5995aac15a7897734a9ccd0cbe8f79c082d3f4d9fb4'   # the v0.1.0 release APK's certificate (apksigner verify --print-certs)
 TAG = 'Banana Native 0.1 · 6a6448d'
 
 
