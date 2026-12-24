@@ -87,7 +87,11 @@ final class GameUpscaler {
     // unset, it is Device where the profile's DM_VK_PRESENT_SCALE option is on, else it follows the stored Upscaler choice (DlssTune.screenOf: SGSR 1 for the default SGSR 1, else as before, with no line of its own)
     private static boolean deviceScreen(Context c, String titleId) { return Prefs.gameOption(c, titleId, "DM_VK_PRESENT_SCALE"); }
     static boolean ownScreen(Context c, String titleId) { return Prefs.of(c).contains(Prefs.gameKey("screen_scale", titleId)); }
-    static Integer storedScreen(Context c, String titleId) { return ownScreen(c, titleId) ? Prefs.of(c).getInt(Prefs.gameKey("screen_scale", titleId), -1) : deviceScreen(c, titleId) ? DlssTune.SCREEN_DEVICE : null; }
+    static Integer storedScreen(Context c, String titleId) {   // no conditional expression over int and null: it unboxes the null (the first start of a fresh install)
+        if (ownScreen(c, titleId)) return Prefs.of(c).getInt(Prefs.gameKey("screen_scale", titleId), -1);
+        if (deviceScreen(c, titleId)) return DlssTune.SCREEN_DEVICE;
+        return null;
+    }
     private static int activeMode;
     private static int liveMode(Context c, String id) {
         int requested = mode(c, id);
