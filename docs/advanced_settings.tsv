@@ -343,6 +343,7 @@ DM_OODLE_OOZ_LIB	developer	Packing			text			both
 DM_OODLE_SERVE	developer	Game			text			both							
 DM_OODLE_SOCKET	internal	Packing			text			both						set by the launcher during Prepare	
 DM_OOT_CUBE_EVERY	developer	Game			text			both							
+DM_OOT_FOLIAGE_AUTO	developer	Game			text			both							
 DM_OOT_FOLIAGE_DISTANCE	friendly	Graphics	Foliage distance	the game is slow where there is grass, bushes or trees (a shorter distance draws less of them)	choice	Long (75%)=75;Medium (50%)=50;Short (35%)=35	Full (the game's own)	game	Grass, bushes and small trees end nearer and appear as you walk.			0400486024DEC000	slow;fps;lag		live
 DM_OOT_FPS_UNLOCK	developer	Performance			text			both							
 DM_OOT_GROUND_MIST	developer	Graphics			text			both							
