@@ -690,7 +690,7 @@ final class Prefs {
         if (v == null) e.remove(gameKey("ram_saver_level", titleId)); else e.putInt(gameKey("ram_saver_level", titleId), v);
         e.commit();
     }
-    /** Off, unless the game's profile asks for it (game.tsv ram_saver on: Ocarina of Time): then Strong on a device of 8 GB or less (MemTotal at most 9 GiB), On on one of 12 GB */
+    /** Off, unless the game's profile asks for it (game.tsv ram_saver on: Ocarina of Time): then Strong on a device of 8 GB or less (MemTotal at most 9 GiB), On on one of 12 or 16 GB */
     static int ramSaverDefault(Context c, String titleId) {
         Profile pr = Profile.of(titleId);
         if (pr == null || !pr.ramSaver) return 0;
@@ -698,7 +698,7 @@ final class Prefs {
         if (am == null) return 0;
         android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
         am.getMemoryInfo(m);
-        return m.totalMem <= (9L << 30) ? 2 : m.totalMem <= (12L << 30) ? 1 : 0;
+        return m.totalMem <= (9L << 30) ? 2 : m.totalMem <= (16L << 30) ? 1 : 0;
     }
     static String[] ramSaverNames() { return new String[] {Tx.s(R.string.game_ram_saver_off), Tx.s(R.string.game_ram_saver_on), Tx.s(R.string.game_ram_saver_strong)}; }
     /** Until 2026-12-09 RAM saver had two switches. "ram_saver" is not carried over (soft textures, the part that helped, are everyone's default now); Strong

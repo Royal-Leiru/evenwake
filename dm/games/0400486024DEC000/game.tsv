@@ -66,8 +66,9 @@ fps_target	60
 # the default, Softer, and Full turns it off): on the AYN Thor (2026-12-09, aw395, 12-minute routes) image-making frames of 100 ms or more 26 -> 18, all frames of 100 ms or
 # more 77 -> 63, 3,645 images evicted instead of ~6,000 (smaller images: fewer made, more kept); peak GPU memory ~400 MB higher
 tex_soft	on
-# RAM saver starts Strong on devices of 8 GB, On on 12 GB (Prefs.ramSaverDefault; the player's pick stays): without it Android closes the game in Castle Town
-# or a few minutes in (AYN Thor held to 8 and 12 GB, 2026-12-10/11)
+# RAM saver starts Strong on devices of 8 GB, On on 12 and 16 GB (Prefs.ramSaverDefault; the player's pick stays): without it Android closes the game in Castle Town
+# or a few minutes in (AYN Thor held to 8 and 12 GB, 2026-12-10/11); on the 16 GB Thor it closed the game at Home after a walk to the pool in
+# Kokiri Forest, 4 of 4 without and 0 of 4 with it (budget 8000 MiB), at 30 fps both ways (2026-12-24)
 ram_saver	on
 op_mode	handheld
 # The window crop the scene is upscaled into follows the operation mode and the Switch 2 graphics scale, not a window getter (README, Render size): the display state
