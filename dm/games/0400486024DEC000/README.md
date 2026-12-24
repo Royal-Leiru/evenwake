@@ -426,6 +426,7 @@ Since then the profile holds the game at 30 fps there (`fps_cap 30`), for even p
 - **Even pictures** (`DM_LSFG_STEADY`): [details](../../../docs/reference/frame-rate.md#generated-images-a-refresh-late-25-and-8-ms-in-turn-android). It costs 16 to 18 ms of latency.
 - The frame time above is taken when the game hands its picture over and moves by 2 to 4 ms. The start of each frame does not (at most 0.3 ms late), and the game's own pictures are 33.7 ms apart on the screen at the median and at p95.
 - With the counts on (`DM_VK_OCCLUSION=1`, started anew) the same spot runs at 27.6 fps, GPU 34.2 ms. Nothing was missing from the picture with them off, beside Saria and at the stream.
+- **RAM saver** starts On on 16 GB since Evenwake 1.1: after a walk to the pool Android closed the game at Home 4 of 4 times without it and 0 of 4 with it (about 9.6 against 8.9 GB held). The three places still ran at 30.0 with it.
 - Water and wet stone looked the same with the reflection cube renewed every turn and every fourth.
 - Without the raised floor (no overlay at 1280x720) the game's dynamic resolution falls to 569x320 and stays there, for 2.3 ms.
 
