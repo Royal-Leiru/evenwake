@@ -412,6 +412,25 @@ AYN Thor, standing beside Saria (about 2,400 draws, the GPU always busy at 680 M
 
 Skipping the counts gave the most: the GPU goes idle after each of the 1,800 counts a frame. No difference was seen in the picture beside Saria. The castle gate view is still not measured with it.
 
+Since then the profile holds the game at 30 fps there (`fps_cap 30`), for even pictures rather than a rate that moves between 27 and 54. Own settings only, 2x frame generation, the display at about 118.5 Hz (Evenwake 1.0, 2026-12-24):
+
+| Place | Native fps | Shown fps | GPU ms (median) | Frame time p95 / p99, ms |
+|---|---|---|---|---|
+| Beside Saria, standing 14.3 min | 30.000 (last 5 min 29.999, each 10 s at least 29.98) | 60.0 | 30.1 | 36.7 / 41.1 |
+| Seven of eight directions from there, 8 s each (one build earlier, plants fixed at 50 %) | 30.0 | not taken apart | 21.8 to 29.9 | 35.3 to 38.6 / 37.5 to 44.5 |
+| The eighth, down the path (about 2,800 draws) | 29.6 (29.1 without the next setting) | not taken apart | 31.7 | 35.0 / 35.8 |
+| Walk to the stream and the pool, 12 stops | 30.0 | not taken apart | 15.3 to 29.1 | 34.8 to 38.0 / 38.3 to 45.5 |
+
+- **Plants follow the load** (`DM_OOT_FOLIAGE_AUTO`): the foliage distance starts at 50 %, goes down to 30 % while a view would miss the limit and up to the game's own where there is room (beside Saria 50 %, near the house and at the stream 99 to 100 %).
+- **Resolution for 30 fps** (`DM_VK_TS_GAIN=53`): the game's dynamic resolution judges the load against 60 fps. Read at 53 % it aims at the limit: 540 lines instead of 448 inside Link's house.
+- **Even pictures** (`DM_LSFG_STEADY`): [details](../../../docs/reference/frame-rate.md#generated-images-a-refresh-late-25-and-8-ms-in-turn-android). It costs 16 to 18 ms of latency.
+- The frame time above is taken when the game hands its picture over and moves by 2 to 4 ms. The start of each frame does not (at most 0.3 ms late), and the game's own pictures are 33.7 ms apart on the screen at the median and at p95.
+- With the counts on (`DM_VK_OCCLUSION=1`, started anew) the same spot runs at 27.6 fps, GPU 34.2 ms. Nothing was missing from the picture with them off, beside Saria and at the stream.
+- Water and wet stone looked the same with the reflection cube renewed every turn and every fourth.
+- Without the raised floor (no overlay at 1280x720) the game's dynamic resolution falls to 569x320 and stays there, for 2.3 ms.
+
+Only Kokiri Forest was measured with these settings. Hyrule Field, Castle Town, the castle gate and the dungeons were not.
+
 What does not help there, each switched live beside plain windows: driver builds without the shader preamble or without LRZ, no barrier of any one class left out (one form looked 3 ms faster because the leaves were gone), `DM_VK_MESH_EMU_SOA=1`, `DM_VK_MESH_EMU_SEARCH=1`, `DM_VK_MESH_PREPASS_SKIP=1` (1.1 ms slower), larger command buffer chunks, and 25 % flow (0.2 ms). Shading the ground mist at a coarser rate (`VK_KHR_fragment_shading_rate`) left stripes. The mist itself costs 1.0 to 1.1 ms (`DM_OOT_GROUND_MIST=0`) and stays on.
 
 The shorter mesh task search (`DM_VK_MESH_EMU_SEARCH=1`) gains nothing in Kokiri Forest, so it stays off (AYN Thor, Turnip c5ef4bd Universal v3, 2026-12-23). The mesh compute form alone, timed outside the game, took 4 to 35 % less GPU time with word-for-word the same output ([details](../../../docs/reference/rendering.md#mesh-draws-through-compute-wrote-their-vertices-in-strided-stores)). In the game, standing beside Saria at 960x540 (about 2,400 draws, 22 fps, GPU 42.8 ms), the change was +0.06 ms with a 95 % interval of -0.08 to +0.15.

@@ -69,6 +69,15 @@ Frame pacing: the host's frame step, engine frame limiters, present intervals an
 - **Found on:** Mario Kart World upstream (the 0.977 window on a 16 GB M6).
 - **Check:** `t_fstep` (frames of 2.6 vsyncs with a cap of 2: hold 2, no step above 2; a step the game fixes at 3 held at 2).
 
+### Generated images a refresh late, 25 and 8 ms in turn (Android)
+
+- **Symptom:** (Android) with 2x frame generation on a 120 Hz panel a game held at 30 fps shows 60 images a second, but they come 1 and 3 refreshes apart in turn (8.4 and 25.3 ms) instead of 2 and 2. The averages (30 game frames, 60 presented) look right.
+- **Cause:** `present_one` (`vka_present.c`) asked for a game frame's first image, the generated one, at the time it was handed over, before the GPU had made it. The image then came to the screen at the first refresh after the GPU was done, about one later than asked. The game's own image was timed from when the first was done and came on time.
+- **Fix:** every image follows the one before by its hold on one timeline of the panel's refreshes (`vka_fgpace.h`, `DM_LSFG_STEADY`, live, on; `0`: as before). The refreshes come from the presentation times the display reports. The timeline moves later by whole refreshes when a first image is done too late for its refresh and another was within 60 game frames, or at once when it is more than a refresh late, and earlier by one after 300 game frames that did not need the time (90 when they are two and a half refreshes early). The hold follows the game's average rate.
+- **Cost:** latency. The log's last submission to screen (median) went from 34, 30 and 26 ms to 50, 48 and 43 ms (forest, porch, Link's house), from separate runs.
+- **Found on:** [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md#kokiri-forest-at-30-fps-2026-12-24) on the AYN Thor, 2026-12-24. Switched live in one run in Kokiri Forest: two refreshes apart 95 and 89 % of the images with it, 8 % without. Its panel ran at about 118.5 Hz, so at 30.0 fps about one image in 40 has to be a refresh short.
+- **Check:** `t_android_fgpace` (a model of a 120 Hz panel: steady, scattered and late frames, a game a little faster or slower than the panel, 31 and 36.6 fps, and the time coming back after a slow stretch).
+
 ### A frame limit on a game with a frame step ran it slow (Android)
 
 - **Symptom:** (Android) The Legend of Zelda: Ocarina of Time runs slow at its 30 fps default (`fps_limit 30`, `main: frame limit 30 fps (game profile fps_limit)`) and at the launcher's Frame rate cap of 30: Link walks and animates at about half speed. Uncapped (the launcher's 60) it ran at 25 fps and slower still. With frame generation on and no limit, the log says `frame generation: not generating, the display runs at 60 Hz: no refresh left for a generated frame (game frame period 16.7 ms, measured 30.9 ms)`, then `24.7 game frames a second … 48.4 presented`: frames unevenly spaced on a 60 Hz panel.
