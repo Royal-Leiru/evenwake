@@ -3,7 +3,7 @@
 <h1 align="center">Evenwake</h1>
 
 <p align="center">An Asterwake fork tuned for one game on one handheld:<br>
-The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor, held at a steady 30 fps.</p>
+The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. A steady 30 fps in Kokiri Forest, 30+ fps in Hyrule Field, shown as 60.</p>
 
 > [!IMPORTANT]
 > **No game is included, and none will be.** You need your own copy of the game, dumped from your own console. Evenwake
@@ -15,11 +15,13 @@ The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor, held at a stead
 ## What is different from Asterwake
 
 - **Steady 30 fps** by default, and the game's own dynamic resolution aims at it.
+- **30+ fps in Hyrule Field.** 33 to 34 fps with the limit raised to 60 and frame generation off (one spot, at night).
 - **Even frame generation.** Generated pictures are shown at even intervals, and no longer hold up the game. It costs
   about 17 ms of extra input delay.
 - **Plants follow the load.** They are drawn nearer only when a view is too heavy.
 - **Lighter defaults for the Adreno 740:** thinner grass, simpler shadows, fewer reflection updates, no occlusion counts.
 - **RAM saver on by default,** so Android is less likely to close the game when you press Home. It still can if other apps need the memory: save first.
+- **Its own look:** soft gold and orange, with a melody in place of the star.
 - **Its own Turnip build** ([changes](android/tools/thor-turnip/evenwake/README.md)).
 
 ## Measured
@@ -53,7 +55,7 @@ As Asterwake ([ASTERWAKE.md](ASTERWAKE.md)), with these properties:
 
 ```
 ./gradlew apk -PnxGames=0400486024DEC000 -PnxApp=evenwake -PnxLabel=Evenwake -PnxEvenwake=true \
-  -PnxVersion=1.2 -PnxVersionCode=103 -PnxThorDriver=<turnip zip> -PnxPackStage=<stage>
+  -PnxVersion=1.3 -PnxVersionCode=105 -PnxThorDriver=<turnip zip> -PnxPackStage=<stage>
 ```
 
 ## Licence and credits
