@@ -1,6 +1,6 @@
 # History
 
-See [Asterwake release highlights](../../README.md#releases) and [full release notes](https://github.com/Link-248/asterwake/releases).
+See [Asterwake release highlights](https://github.com/Link-248/asterwake#releases) and [full release notes](https://github.com/Link-248/asterwake/releases).
 The entries below describe earlier versions.
 
 - **v0.1.0, 4 November 2026**: first public release, with Donkey Kong Bananza (`040074A01BF12000`) playable and Mario

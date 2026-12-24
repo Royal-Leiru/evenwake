@@ -29,7 +29,7 @@ class Grouping(unittest.TestCase):
 
     def test_top_level_rows(self):
         b = settings_body()
-        for row in ('"Check for updates"', '"Asterwake on GitHub"', '"Folders"', '"Storage"', '"Keep the screen on while preparing"', '"GPU driver"', '"Advanced"',
+        for row in ('"Check for updates"', '"Based on Asterwake (GitHub)"', '"Folders"', '"Storage"', '"Keep the screen on while preparing"', '"GPU driver"', '"Advanced"',
                     '"Readiness check"', '"Graphics self-test"', '"Share log"', '"Tester settings"', '"ADB control (debug)"', '"Time of day"', '"Frame generation"'):
             self.assertIn(row, b)
         for row in ('ctl.addView(new Ui.Setting(this, "📳", "Rumble"', 'ctl.addView(xbox.view)', 'ctl.addView(padMap.view)', 'ctl.addView(touch.view)', 'ctl.addView(padPanel.view)', 'play.addView(rot.view)'):

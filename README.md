@@ -19,7 +19,7 @@ The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor, held at a stead
   about 17 ms of extra input delay.
 - **Plants follow the load.** They are drawn nearer only when a view is too heavy.
 - **Lighter defaults for the Adreno 740:** thinner grass, simpler shadows, fewer reflection updates, no occlusion counts.
-- **RAM saver on by default,** so Android is less likely to close the game when you press Home.
+- **RAM saver on by default,** so Android is less likely to close the game when you press Home. It still can if other apps need the memory: save first.
 - **Its own Turnip build** ([changes](android/tools/thor-turnip/evenwake/README.md)).
 
 ## Measured

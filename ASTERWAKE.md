@@ -41,7 +41,7 @@ in the launcher. The game’s own ceiling is 60 fps.
 Actual frame rates vary by scene. With the current Universal v3 build and a verified Adreno 740, the game
 recommends **Skip query waits** on and **Skip occlusion counts** off. Kirby Air Riders recommends R3 for
 lighting. Per-game driver selections take priority. See [GPU drivers](docs/guides/gpu-drivers.md) and
-[Thor measurements](README.md#measured-on-the-thor).
+[Thor measurements](https://github.com/Link-248/asterwake#measured-on-the-thor).
 
 ## Build
 
