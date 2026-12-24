@@ -343,11 +343,12 @@ class Profiles(unittest.TestCase):
     def test_oot(self):
         g = game.load('0400486024DEC000')
         ps = {p[0]: p for p in scene_res.res_presets(g)}
-        self.assertEqual(list(ps), ['quality', 'medium', 'performance'])
+        self.assertEqual(list(ps), ['quality', 'medium', 'performance', '720p-min'])
         self.assertEqual((ps['quality'][1], ps['quality'][4]), ('1920x1080', None), 'the default is today\'s start: 1080p and the game\'s own palette')
         self.assertEqual((ps['medium'][1], ps['medium'][2], ps['medium'][5]), ('1920x1080', 'fixed', 'Balanced')); self.assertAlmostEqual(ps['medium'][4], 720 / 1080)
         self.assertEqual((ps['performance'][1], ps['performance'][2], ps['performance'][4]), ('1280x720', 'fixed', 0.75))
-        self.assertEqual([p[0] for p in scene_res.presets(g)], ['720p', '720p-min', '540p', '480p', '360p', 'medium', 'performance'])
+        self.assertEqual(ps['720p-min'][1:4], ('1280x720', 'floor', 442), 'the overlay folder keeps the name it had as a scene_scale row: packs made before have it')
+        self.assertEqual([p[0] for p in scene_res.presets(g)], ['720p', '540p', '480p', '360p', 'medium', 'performance', '720p-min'])
 
 
 if __name__ == '__main__':

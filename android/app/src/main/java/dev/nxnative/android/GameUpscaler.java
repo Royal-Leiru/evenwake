@@ -84,9 +84,10 @@ final class GameUpscaler {
     }
 
     // Screen scaling, the present's scaling of the window to the screen (DlssTune.SCREEN_NAMES, DM_VK_PRESENT_SCALE), stored per game only;
-    // unset, it follows the stored Upscaler choice (DlssTune.screenOf: SGSR 1 for the default SGSR 1, else as before, with no line of its own)
+    // unset, it is Device where the profile's DM_VK_PRESENT_SCALE option is on, else it follows the stored Upscaler choice (DlssTune.screenOf: SGSR 1 for the default SGSR 1, else as before, with no line of its own)
+    private static boolean deviceScreen(Context c, String titleId) { return Prefs.gameOption(c, titleId, "DM_VK_PRESENT_SCALE"); }
     static boolean ownScreen(Context c, String titleId) { return Prefs.of(c).contains(Prefs.gameKey("screen_scale", titleId)); }
-    static Integer storedScreen(Context c, String titleId) { return ownScreen(c, titleId) ? Prefs.of(c).getInt(Prefs.gameKey("screen_scale", titleId), -1) : null; }
+    static Integer storedScreen(Context c, String titleId) { return ownScreen(c, titleId) ? Prefs.of(c).getInt(Prefs.gameKey("screen_scale", titleId), -1) : deviceScreen(c, titleId) ? DlssTune.SCREEN_DEVICE : null; }
     private static int activeMode;
     private static int liveMode(Context c, String id) {
         int requested = mode(c, id);
@@ -94,7 +95,7 @@ final class GameUpscaler {
     }
     static int screen(Context c, String titleId) { return DlssTune.screen(storedScreen(c, titleId), liveMode(c, titleId)); }
     /** The row's value with the game's own choice removed: what Default means (the stored Upscaler choice's counterpart) */
-    static int screenDefault(Context c, String titleId) { return DlssTune.screenOf(liveMode(c, titleId)); }
+    static int screenDefault(Context c, String titleId) { return deviceScreen(c, titleId) ? DlssTune.SCREEN_DEVICE : DlssTune.screenOf(liveMode(c, titleId)); }
     static void screen(Context c, String titleId, Integer v) {
         if (v == null) Prefs.of(c).edit().remove(Prefs.gameKey("screen_scale", titleId)).commit(); else Prefs.of(c).edit().putInt(Prefs.gameKey("screen_scale", titleId), v).commit();
         push(c, titleId);

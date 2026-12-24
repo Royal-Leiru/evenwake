@@ -54,7 +54,8 @@ final class Lsfg {
     static File privateCopy(Context c) { return new File(c.getFilesDir(), "lsfg/Lossless.dll"); }
 
     private static SharedPreferences prefs(Context c) { return Prefs.of(c); }
-    static boolean on(Context c) { return prefs(c).getBoolean("lsfg", false); }
+    /** On from the start once the player has given their own Lossless.dll; their choice comes first */
+    static boolean on(Context c) { return prefs(c).getBoolean("lsfg", privateCopy(c).isFile()); }
     /** The multiplier and target in use: the saved choice, or the nearest one the screen can show (the saved one stays, for a faster refresh setting later) */
     static int multiplier(Context c) { return PanelRates.clamp(prefs(c).getInt("lsfg_mult", 2), multipliers(c)); }
     static int target(Context c) { return PanelRates.clamp(prefs(c).getInt("lsfg_target", 0), targets(c)); }

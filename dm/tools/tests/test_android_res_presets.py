@@ -62,7 +62,7 @@ class Wiring(unittest.TestCase):
 
     def test_oot_column(self):
         self.assertEqual(presets_of('0400486024DEC000'), 'quality|Quality|1920x1080|default|0|1920|1080|measured;medium|Balanced|1920x1080|fixed|720|1920|1080|measured;'
-                         'performance|Performance|1280x720|fixed|540|1280|720|measured')
+                         'performance|Performance|1280x720|fixed|540|1280|720|measured;720p-min|Smooth|1280x720|floor|442|1280|720|measured')
 
     def test_from_column(self):
         """Profile column 26 (build.gradle presetFromOf): the earlier ids map to the presets that replaced them"""
