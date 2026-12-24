@@ -429,7 +429,7 @@ tasks.register('apk', Copy) {
 // Use the same driver that was tested with the Thor renderer settings.
 if (thorDriverPath) {
     def archive = file(thorDriverPath)
-    def expected = 'a293f1e8f1e87556eb0965a23a7e53c140ddeeaeaae7337a61fa4e600ca0f593'   // android/tools/thor-turnip/universal/build-universal.sh's zip (Mesa c5ef4bd)
+    def expected = '87c03a1e5ed979242e408f051b7d664c6746934a569a89cb2e7f775d89b30ac5'   // Asterwake OT: build-universal.sh's source (Mesa c5ef4bd) plus android/tools/thor-turnip/plus/gident-import.patch
     def driverAssets = layout.buildDirectory.dir('generated/thorDriver/assets')
     def driverTask = tasks.register('thorDriverAssets', Sync) {
         inputs.property('expectedSha256', expected)

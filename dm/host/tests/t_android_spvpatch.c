@@ -605,6 +605,14 @@ int main(void) {
                 if (val) CHECK(validate(x, xn, mode == 1 ? "raw loads mode 1" : "raw loads mode 9"), "raw loads mode %d valid", mode);
                 free(x);
             }
+            {   // mode 2 (identity guest memory): nothing without a window, then direct loads with no table and no call of the helper left
+                int calls = 0; size_t xn = 0; uint32_t *x = vka_spv_rawload(w, nw, 2, &xn, &calls, err, sizeof err);
+                CHECK(!x && !err[0], "mode 2 without a window does nothing (%s)", err); free(x);
+                vka_spv_rawload_window(0x20, 8, 0x10); x = vka_spv_rawload(w, nw, 2, &xn, &calls, err, sizeof err);
+                CHECK(x && calls > 0, "%s: raw loads mode 2 not rewritten (%s)", rl, err);
+                if (x && val) CHECK(validate(x, xn, "raw loads mode 2"), "raw loads mode 2 valid");
+                free(x); vka_spv_rawload_window(0, 0, 0);
+            }
             for (int mode = 0; mode <= 5; mode += 5) {
                 int calls = 0; uint32_t *x = vka_spv_rawload(w, nw, mode, &on, &calls, err, sizeof err);
                 CHECK(!x && !err[0], "raw loads mode %d does nothing (%s)", mode, err);

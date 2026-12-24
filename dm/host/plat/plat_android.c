@@ -104,8 +104,9 @@ static void *reserve_at(uint64_t at, size_t size) {
     return p;
 }
 void *plat_mem_reserve(size_t size) {
-    const char *e = getenv("DM_GUEST_BASE");
-    uint64_t want = e && *e ? strtoull(e, NULL, 16) : 0x4000000000ull, step = 0x1000000000ull;   // then the next 64 GiB boundaries up, then the ones below
+    const char *e = getenv("DM_GUEST_BASE"), *id = getenv("DM_VK_GIDENT");
+    int ident = id && *id && strcmp(id, "0") != 0;   // identity guest memory: the block starts inside kgsl's SVM window (vka_mem.c place_ident)
+    uint64_t want = e && *e ? strtoull(e, NULL, 16) : ident ? 0x2000000000ull : 0x4000000000ull, step = 0x1000000000ull;   // then the next 64 GiB boundaries up, then the ones below
     void *p = NULL; uint64_t at = 0;
     if (want & (GUEST_ALIGN - 1)) die("DM_GUEST_BASE %s is not 2 MiB-aligned", e);
     for (uint64_t a = want; !p && a + size <= GUEST_VA_END; a += step) if ((p = reserve_at(a, size))) at = a;
@@ -119,6 +120,7 @@ void *plat_mem_reserve(size_t size) {
         LOG("[RED] guest block: no room at a fixed address below %#llx; the kernel gave %p", GUEST_VA_END, p);
     } else if (at != want) LOGQ(mem, "guest block: %#llx was taken, reserved at %#llx", (unsigned long long)want, (unsigned long long)at);
     if ((uint64_t)(uintptr_t)p + size > GUEST_VA_END) LOG("[RED] guest block %p+%#zx ends above %#llx (the 39-bit user space)", p, size, GUEST_VA_END);
+    if (ident) { char b[24]; snprintf(b, sizeof b, "%llx", (unsigned long long)(uintptr_t)p); setenv("DM_GUEST_BASE", b, 1); }   // where the block really is: the raw loads' window (vka_shader.c rl_mode_init) follows it
     plat_mem_name_guest(p, size);
     { int mx; (void)plat_maps_count(&mx); }   // the limit's value (or why it could not be read) goes to the log at boot
     return p;
