@@ -1,3 +1,5 @@
+> This is the README of [Asterwake](https://github.com/Link-248/asterwake), which Evenwake is built on, kept for its documentation. Its downloads are Asterwake's, not Evenwake's. Evenwake: [README](../README.md).
+
 <p align="center"><img src="../android/images/asterwake-icon.png" alt="Asterwake's drone on a starfield" width="144"></p>
 
 <h1 align="center">Asterwake</h1>

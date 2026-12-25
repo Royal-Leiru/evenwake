@@ -5,8 +5,7 @@
 name: fuzz
 
 on:
-  schedule:
-    - cron: '17 3 * * *'   # nightly, 03:17 UTC
+  # Evenwake: by hand only (Asterwake runs it on pushes and pull requests)
   workflow_dispatch:
     inputs:
       seconds:

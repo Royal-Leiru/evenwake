@@ -4,9 +4,7 @@
 name: tests
 
 on:
-  pull_request:
-  push:
-    branches: [main]
+  # Evenwake: by hand only (Asterwake runs it on pushes and pull requests)
   workflow_dispatch:
 
 permissions:
