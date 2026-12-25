@@ -3,7 +3,7 @@
 <h1 align="center">Evenwake</h1>
 
 <p align="center">An Asterwake fork tuned for one game on one handheld:<br>
-The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. A steady 30 fps in Kokiri Forest, 30+ fps in Hyrule Field, shown as 60.</p>
+The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. 30+ fps in Hyrule Field, and a steady 30 fps in Kokiri Forest, shown as 60.</p>
 
 > [!IMPORTANT]
 > **No game is included, and none will be.** You need your own copy of the game, dumped from your own console. Evenwake
