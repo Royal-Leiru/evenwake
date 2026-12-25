@@ -84,7 +84,7 @@ final class BottomScreen extends View {
     private static float[] part(String id) {
         switch (id) {
             case "0400486024DEC000": return new float[] {0.862f, 0.862f, 0.25f};   // Ocarina of Time: bottom right
-            case "0400C3F00006E000": return new float[] {0.85f, 0.66f, 0.30f};      // Mario Kart World: right side
+            case "0400C3F00006E000": return new float[] {0.865f, 0.56f, 0.27f};    // Mario Kart World: the course map, right side
             default: return new float[] {0.5f, 0.5f, 1f};
         }
     }
