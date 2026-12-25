@@ -1541,6 +1541,7 @@
     <string name="bottom_map">Mapa</string>
     <string name="bottom_items">Itens</string>
     <string name="bottom_live">Ao vivo</string>
+    <string name="bottom_apps">Apps</string>
     <string name="bottom_arrows">Flechas</string>
     <string name="bottom_bombs">Bombas</string>
     <string name="bottom_bombchus">Bombchus</string>

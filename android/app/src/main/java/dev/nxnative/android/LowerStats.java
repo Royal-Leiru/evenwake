@@ -32,11 +32,12 @@ final class LowerStats extends LinearLayout {
     boolean showCpu, showCap, showSoc, showCharge, showTemp;
     private String chargeText, tempText;
 
-    LowerStats(Context c, String name) {
+    /** aboveDp: what stands above the page (ThorLowerScreen.bar) */
+    LowerStats(Context c, String name, int aboveDp) {
         super(c);
         Configuration config = getResources().getConfiguration();
         // Fit the same two cards at different display densities, with room for the navigation handle.
-        scale = Math.min(config.screenWidthDp / 500f, config.screenHeightDp / 435f);
+        scale = Math.min(config.screenWidthDp / 500f, (config.screenHeightDp - aboveDp) / 435f);
         Locale locale = config.getLocales().get(0);
         decimal = NumberFormat.getNumberInstance(locale);
         decimal.setGroupingUsed(false);

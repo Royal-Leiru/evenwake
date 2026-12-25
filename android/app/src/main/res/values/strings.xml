@@ -1616,6 +1616,7 @@
     <string name="bottom_map">Map</string>
     <string name="bottom_items">Items</string>
     <string name="bottom_live">Live</string>
+    <string name="bottom_apps">Apps</string>
     <string name="bottom_arrows">Arrows</string>
     <string name="bottom_bombs">Bombs</string>
     <string name="bottom_bombchus">Bombchus</string>

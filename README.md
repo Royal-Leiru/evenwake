@@ -22,7 +22,9 @@ The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. A steady 30 fps
 - **Lighter defaults for the Adreno 740:** thinner grass, simpler shadows, fewer reflection updates, no occlusion counts.
 - **RAM saver on by default,** so Android is less likely to close the game when you press Home. It still can if other apps need the memory: save first.
 - **Bottom screen.** The Thor's lower screen shows the area's own map with your position, hearts, magic, rupees and item
-  counts, or an enlarged live part of the picture. Turn it on or off in the in-game menu, in Settings, or with its Off button.
+  counts, or an enlarged live part of the picture. Turned off, it shows the frame rate and other readings instead.
+  **Apps** opens another app there, such as a video, while the game keeps running on top. Switch it on or off on the lower
+  screen itself, in the in-game menu or in Settings.
 - **Its own look:** soft gold and orange, with a melody in place of the star.
 - **Its own Turnip build** ([changes](android/tools/thor-turnip/evenwake/README.md)).
 
@@ -61,7 +63,7 @@ As Asterwake ([ASTERWAKE.md](ASTERWAKE.md)), with these properties:
 
 ```
 ./gradlew apk -PnxGames=0400486024DEC000 -PnxApp=evenwake -PnxLabel=Evenwake -PnxEvenwake=true \
-  -PnxVersion=1.3 -PnxVersionCode=105 -PnxThorDriver=<turnip zip> -PnxPackStage=<stage>
+  -PnxVersion=1.4 -PnxVersionCode=106 -PnxThorDriver=<turnip zip> -PnxPackStage=<stage>
 ```
 
 ## Licence and credits

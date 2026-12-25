@@ -47,7 +47,7 @@ final class BottomScreen extends View {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private HandlerThread thread;
     private Handler worker;
-    private final RectF panel = new RectF(), tmp = new RectF(), offButton = new RectF();
+    private final RectF panel = new RectF(), tmp = new RectF(), offButton = new RectF(), appsButton = new RectF();
     private final List<RectF> tabRects = new ArrayList<>();
     private final Path arrow = new Path();
     private final float d;
@@ -182,8 +182,9 @@ final class BottomScreen extends View {
         float m = dp(12), top = dp(10), hh = dp(42);
         tabRects.clear();
         float x = m;
-        for (int ignored : tabs) { tabRects.add(new RectF(x, top, x + dp(96), top + hh)); x += dp(104); }
+        for (int ignored : tabs) { tabRects.add(new RectF(x, top, x + dp(78), top + hh)); x += dp(84); }
         offButton.set(getWidth() - m - dp(72), top, getWidth() - m, top + hh);
+        appsButton.set(offButton.left - dp(80), top, offButton.left - dp(8), top + hh);
         panel.set(m, top + hh + dp(10), getWidth() - m, getHeight() - dp(16));
     }
 
@@ -199,9 +200,11 @@ final class BottomScreen extends View {
             round(c, r, 21, on ? GOLD : CARD);
             text(c, getContext().getString(tabs[i] == MAP ? R.string.bottom_map : tabs[i] == ITEMS ? R.string.bottom_items : R.string.bottom_live), r.centerX(), r.centerY() + dp(6), 16, on ? ON_GOLD : TEXT, Paint.Align.CENTER);
         }
+        round(c, appsButton, 21, CARD);
+        text(c, getContext().getString(R.string.bottom_apps), appsButton.centerX(), appsButton.centerY() + dp(6), 16, TEXT, Paint.Align.CENTER);
         round(c, offButton, 21, CARD);
         text(c, getContext().getString(R.string.game_off), offButton.centerX(), offButton.centerY() + dp(6), 16, DIM, Paint.Align.CENTER);
-        if (fps > 0) text(c, Math.round(fps) + (Math.abs(presented - fps) > 2 ? " \u2192 " + Math.round(presented) : "") + " fps", offButton.left - dp(12), offButton.centerY() + dp(6), 16, GREEN, Paint.Align.RIGHT);
+        if (fps > 0) text(c, Math.round(fps) + (Math.abs(presented - fps) > 2 ? " \u2192 " + Math.round(presented) : "") + " fps", appsButton.left - dp(10), offButton.centerY() + dp(6), 16, GREEN, Paint.Align.RIGHT);
         if (tab == ITEMS) { items(c); return; }
         c.save();
         tmp.set(panel);
@@ -314,6 +317,7 @@ final class BottomScreen extends View {
                 tab = tabs[i]; prefs.edit().putInt(key("tab"), tab).apply(); performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); invalidate(); return true;
             }
             if (offButton.contains(e.getX(), e.getY())) host.off();
+            else if (appsButton.contains(e.getX(), e.getY())) host.apps();
             return true;
         }
         @Override public boolean onDoubleTap(MotionEvent e) {

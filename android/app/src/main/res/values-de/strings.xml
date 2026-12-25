@@ -1499,6 +1499,7 @@
     <string name="bottom_map">Karte</string>
     <string name="bottom_items">Items</string>
     <string name="bottom_live">Live</string>
+    <string name="bottom_apps">Apps</string>
     <string name="bottom_arrows">Pfeile</string>
     <string name="bottom_bombs">Bomben</string>
     <string name="bottom_bombchus">Krabbelminen</string>

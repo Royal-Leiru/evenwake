@@ -1490,6 +1490,7 @@
     <string name="bottom_map">지도</string>
     <string name="bottom_items">아이템</string>
     <string name="bottom_live">실시간</string>
+    <string name="bottom_apps">앱</string>
     <string name="bottom_arrows">화살</string>
     <string name="bottom_bombs">폭탄</string>
     <string name="bottom_bombchus">폭탄쥐</string>

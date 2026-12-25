@@ -1507,6 +1507,7 @@
     <string name="bottom_map">Mappa</string>
     <string name="bottom_items">Oggetti</string>
     <string name="bottom_live">Dal vivo</string>
+    <string name="bottom_apps">App</string>
     <string name="bottom_arrows">Frecce</string>
     <string name="bottom_bombs">Bombe</string>
     <string name="bottom_bombchus">Radiomine</string>

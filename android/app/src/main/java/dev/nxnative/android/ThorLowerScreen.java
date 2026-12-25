@@ -19,6 +19,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
@@ -213,6 +215,40 @@ public final class ThorLowerScreen extends Activity {
         page.setOnLongClickListener(v -> { showApps(); return true; });
     }
 
+    private static final int BAR_DP = 54;
+
+    /** The page (stats or cover) under two buttons: the bottom screen on, and the player's apps */
+    private View barred(View page) {
+        LinearLayout all = new LinearLayout(this), bar = new LinearLayout(this);
+        all.setOrientation(LinearLayout.VERTICAL);
+        all.setBackgroundColor(getColor(R.color.bn_bg));
+        int gap = Ui.dp(this, 12);
+        bar.setPadding(gap, gap, gap, 0);
+        GameActivity g = game;
+        bar.addView(barButton(R.string.bottom_title, () -> { Prefs.bottomScreen(this, true); bottomChanged(g); }), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1));
+        LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
+        second.setMarginStart(Ui.dp(this, 8));
+        bar.addView(barButton(R.string.bottom_apps, this::showApps), second);
+        all.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, BAR_DP)));
+        all.addView(page, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        return all;
+    }
+
+    private TextView barButton(int label, Runnable click) {
+        TextView b = new TextView(this);
+        b.setText(label);
+        b.setTextSize(16);
+        b.setTextColor(getColor(R.color.bn_text));
+        b.setGravity(android.view.Gravity.CENTER);
+        b.setSingleLine(true);
+        android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+        pill.setColor(getColor(R.color.bn_tint));
+        pill.setCornerRadius(Ui.dp(this, 21));
+        b.setBackground(pill);
+        b.setOnClickListener(v -> click.run());
+        return b;
+    }
+
     private void showApps() {
         if (apps != null) return;
         ui.removeCallbacks(sample);
@@ -233,7 +269,7 @@ public final class ThorLowerScreen extends Activity {
         art = new ImageView(this);
         art.setBackgroundColor(Color.BLACK);
         art.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        setContentView(art);
+        setContentView(barred(art));
     }
 
     private void loadCover(Handler session, Intent intent) {
@@ -254,8 +290,8 @@ public final class ThorLowerScreen extends Activity {
     }
 
     private void showStats(Intent intent) {
-        stats = new LowerStats(this, intent.getStringExtra("name"));
-        setContentView(stats);
+        stats = new LowerStats(this, intent.getStringExtra("name"), BAR_DP);
+        setContentView(barred(stats));
         rate = new float[7];
     }
 
