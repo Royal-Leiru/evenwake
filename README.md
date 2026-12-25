@@ -15,7 +15,7 @@ The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. A steady 30 fps
 ## What is different from Asterwake
 
 - **Steady 30 fps** by default, and the game's own dynamic resolution aims at it.
-- **30+ fps in Hyrule Field.** 33 to 34 fps with the limit raised to 60 and frame generation off (one spot, at night).
+- **30+ fps in Hyrule Field.** 31 to 34 fps on average with the limit raised to 60 and frame generation off (two short looks, at night).
 - **Even frame generation.** Generated pictures are shown at even intervals, and no longer hold up the game. It costs
   about 17 ms of extra input delay.
 - **Plants follow the load.** They are drawn nearer only when a view is too heavy.
@@ -24,7 +24,7 @@ The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. A steady 30 fps
 - **Bottom screen.** The Thor's lower screen shows the area's own map with your position, hearts, magic, rupees and item
   counts, or an enlarged live part of the picture. Turned off, it shows the frame rate and other readings instead.
   **Apps** opens another app there, such as a video, while the game keeps running on top. Switch it on or off on the lower
-  screen itself, in the in-game menu or in Settings.
+  screen itself, in the in-game menu or in Settings. After using the other app, tap the game to give it the buttons back.
 - **Its own look:** soft gold and orange, with a melody in place of the star.
 - **Its own Turnip build** ([changes](android/tools/thor-turnip/evenwake/README.md)).
 
@@ -38,12 +38,12 @@ The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. A steady 30 fps
 | Link's porch | 30.0 | 60.0 | 22.2 |
 | Link's house | 30.0 | 60.0 | 24.4 |
 
-The heaviest forest view found ran at 29.6. One short look at Hyrule Field
-at night, with the limit raised to 60 and frame generation off, ran at 33 to 34. **Castle Town and the dungeons have not
+The heaviest forest view found ran at 29.6. Two short looks at Hyrule Field at night, with the limit raised to
+60 and frame generation off, ran at 31 to 34, with dips to about 23 (1 % low). **Castle Town and the dungeons have not
 been measured.** No other device has been tested.
 
 The bottom screen costs nothing measurable: beside Saria, with the limit at 60 and frame generation off, the game ran at 31.8 fps with
-the map, 31.7 with the live picture and 31.8 with it off (two runs of about 12 s each). The area maps were checked in Kokiri Forest only;
+the map, 31.7 with the live picture and 31.8 with it off (two runs of about 12 s each). The area maps were checked in Kokiri Forest and Hyrule Field only;
 in dungeons it is meant to show the game's own minimap, enlarged, which has not been tried. The picture is softer than on a Switch 2: 442 to 540 lines, scaled up. More in the
 [game notes](dm/games/0400486024DEC000/README.md).
 
