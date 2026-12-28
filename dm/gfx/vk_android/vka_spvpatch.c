@@ -1956,6 +1956,99 @@ no:
     free(gone); free(at); free(def); free(kept); free(kst); free(o.w); return NULL;
 }
 
+// vka_spv_rawload_runs: mode 2 for a module without the wide helper (mesh shaders run as compute, most compute shaders): the functions vk_android_spv.py cache_raw_loads made,
+// uvec4 F(int lo, int hi), which read n words at one address (n 1..4, the rest 0) through the pool table entry kept last, else look each word up in a loop. With every
+// pool segment at its own address F needs neither: its body becomes one window test, as rl_emit_g2's, and the loads. F's shape: n loads in its first arm and one in the
+// loop, so n + 1 physical pointers of one type, each to a 32-bit word (or a block of one); two parameters; nothing called; only Private words stored (the kept entry,
+// which any function left as it is checks before it uses it). NULL: no such function (or out of memory). *nfn: the functions rewritten
+uint32_t *vka_spv_rawload_runs(const uint32_t *w, size_t nw, size_t *out_nw, int *nfn) {
+    *nfn = 0;
+    if (!g_rl_nhi || nw < 5 || w[0] != 0x07230203) return NULL;
+    rl_mod m = {w, nw, nw, w[3], NULL}; vec_t o = {0}; rl_ids t = {0}; uint32_t v4 = 0, pv4 = 0, nb = w[3]; int any = 0, bad = 0;
+    for (size_t i = 5; i < nw; i += w[i] >> 16) { if (!(w[i] >> 16) || i + (w[i] >> 16) > nw) return NULL; any |= (w[i] & 0xffff) == OpConvertUToPtr; }
+    if (!any || !(m.at = calloc(m.bound ? m.bound : 1, 4))) return NULL;
+    for (size_t i = 5; i < nw; i += w[i] >> 16) {
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16, r = 0;
+        if (op == OpFunction && m.first_fn == nw) m.first_fn = i;
+        if (i < m.first_fn) {
+            if (op >= OpTypeVoid && op <= OpTypeForwardPointer && len >= 2) r = w[i + 1];
+            else if ((op == OpConstant || op == OpVariable) && len >= 4) r = w[i + 2];
+            if (op == OpTypeBool) t.t_bool = w[i + 1];
+            else if (op == OpTypeInt && len >= 4 && !w[i + 3] && w[i + 2] == 32) t.u32 = w[i + 1];
+            else if (op == OpTypeInt && len >= 4 && !w[i + 3] && w[i + 2] == 64) t.u64 = w[i + 1];
+            else if (op == OpTypeVector && len >= 4 && t.u32 && w[i + 2] == t.u32) { if (w[i + 3] == 2) t.v2 = w[i + 1]; if (w[i + 3] == 4) v4 = w[i + 1]; }
+            else if (op == OpTypePointer && len >= 4 && w[i + 2] == SCPhysicalStorageBuffer && v4 && w[i + 3] == v4) pv4 = w[i + 1];
+        } else if (op == OpLabel) r = w[i + 1];
+        else if (!no_result(op) && len >= 3) r = w[i + 2];
+        if (r && r < m.bound) m.at[r] = (uint32_t)i;
+    }
+    if (!t.t_bool || !t.u32 || !t.u64 || !t.v2 || !v4) { free(m.at); return NULL; }
+    #define RE(...) do { uint32_t x_[] = {__VA_ARGS__}; if (!put_n(&o, x_, sizeof x_ / 4)) bad = 1; } while (0)
+    #define RI(n, op) ((uint32_t)(n) << 16 | (uint32_t)(op))
+    uint32_t c0 = nb++, c1 = nb++, c4 = nb++, c8 = nb++, c12 = nb++, chi = nb++, cn = nb++, cz = nb++, mkp = pv4 ? 0 : nb++;
+    if (mkp) pv4 = mkp;
+    if (!put_n(&o, w, 5)) bad = 1;
+    for (size_t i = 5; i < nw && !bad;) {
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16;
+        if (i == m.first_fn) {
+            if (mkp) RE(RI(4, OpTypePointer), pv4, SCPhysicalStorageBuffer, v4);
+            RE(RI(4, OpConstant), t.u32, c0, 0, RI(4, OpConstant), t.u32, c1, 1, RI(4, OpConstant), t.u32, c4, 4, RI(4, OpConstant), t.u32, c8, 8, RI(4, OpConstant), t.u32, c12, 12,
+               RI(4, OpConstant), t.u32, chi, g_rl_hi0, RI(4, OpConstant), t.u32, cn, g_rl_nhi, RI(4, OpConstant), t.u32, cz, g_rl_zhi);
+        }
+        size_t e = i, body = 0; uint32_t pt[2];
+        if (op == OpFunction) while (e < nw && (w[e] & 0xffff) != OpFunctionEnd) e += w[e] >> 16;
+        if (op != OpFunction || len < 5 || w[i + 1] != v4 || e >= nw || rl_params(&m, i, e, pt, &body) != 2 || !rl_i32(&m, pt[0]) || !rl_i32(&m, pt[1]) || (w[body] & 0xffff) != OpLabel) {
+            if (!put_n(&o, w + i, len)) bad = 1;
+            i += len; continue;
+        }
+        uint32_t np = 0, loops = 0, pty = 0, ch = 0, ci = 0, wty = 0, nmem = 0, mem[RL_MAXMEM] = {0}; int ok = 1;
+        for (size_t k = body; k < e && ok; k += w[k] >> 16) {
+            uint32_t q = w[k] & 0xffff, l = w[k] >> 16;
+            if (q == OpConvertUToPtr) { np++; if (pty && pty != w[k + 1]) ok = 0; pty = w[k + 1]; }
+            else if (q == OpLoopMerge) loops++;
+            else if (q == OpFunctionCall || q == OpCopyMemory || q == OpCopyMemorySized || q == OpImageWrite || q == OpKill || (q >= RL_ControlBarrier && q <= RL_AtomicXor)) ok = 0;
+            else if (q == OpStore) ok = rl_gvar(&m, w[k + 1]) == SCPrivate;
+            else if (q == OpLoad && !wty) {   // the first load through a physical pointer: its type, its member and its memory operands
+                uint32_t a = w[k + 3], x = rl_op(&m, a) == OpAccessChain && rl_w(&m, a, 0) >> 16 == 5 ? rl_w(&m, a, 3) : a;
+                if (rl_op(&m, x) != OpConvertUToPtr) continue;
+                if (x != a) { ch = rl_w(&m, a, 1); ci = rl_w(&m, a, 4); }
+                wty = w[k + 1]; nmem = l - 4; if (nmem > RL_MAXMEM) ok = 0; else memcpy(mem, w + k + 4, nmem * 4);
+            }
+        }
+        if (!ok || np < 2 || np > 5 || !loops || !rl_i32(&m, wty)) { if (!put_n(&o, w + i, len)) bad = 1; i += len; continue; }
+        uint32_t n = np - 1, off[4] = {c0, c4, c8, c12}, v[4] = {c0, c0, c0, c0}, r;
+        if (!put_n(&o, w + i, body + 2 - i)) bad = 1;   // OpFunction, the parameters, the first label
+        uint32_t lo = w[i + len + 2], hi = w[i + len + 3 + 2], d = nb++, in = nb++, al = nb++, ah = nb++;
+        if (pt[0] != t.u32) { r = nb++; RE(RI(4, OpBitcast), t.u32, r, lo); lo = r; }
+        if (pt[1] != t.u32) { r = nb++; RE(RI(4, OpBitcast), t.u32, r, hi); hi = r; }
+        RE(RI(5, RL_ISub), t.u32, d, hi, chi, RI(5, RL_ULessThan), t.t_bool, in, d, cn, RI(6, OpSelect), t.u32, al, in, lo, c0, RI(6, OpSelect), t.u32, ah, in, hi, cz);
+        if (n == 4) {
+            uint32_t cc = nb++, a64 = nb++, ptr = nb++; r = nb++;
+            RE(RI(5, OpCompositeConstruct), t.v2, cc, al, ah, RI(4, OpBitcast), t.u64, a64, cc, RI(4, OpConvertUToPtr), pv4, ptr, a64, RI(4 + nmem, OpLoad), v4, r, ptr);
+            if (!put_n(&o, mem, nmem)) bad = 1;
+        } else {
+            for (uint32_t k = 0; k < n; k++) {
+                uint32_t xl = al, xh = ah;
+                if (k) { uint32_t c = nb++, cy = nb++; xl = nb++; xh = nb++; RE(RI(5, OpIAdd), t.u32, xl, al, off[k], RI(5, RL_ULessThan), t.t_bool, c, xl, al, RI(6, OpSelect), t.u32, cy, c, c1, c0, RI(5, OpIAdd), t.u32, xh, ah, cy); }
+                uint32_t cc = nb++, a64 = nb++, ptr = nb++, x = nb++;
+                RE(RI(5, OpCompositeConstruct), t.v2, cc, xl, xh, RI(4, OpBitcast), t.u64, a64, cc, RI(4, OpConvertUToPtr), pty, ptr, a64);
+                if (ch) { uint32_t q = nb++; RE(RI(5, OpAccessChain), ch, q, ptr, ci); ptr = q; }
+                RE(RI(4 + nmem, OpLoad), wty, x, ptr); if (!put_n(&o, mem, nmem)) bad = 1;
+                if (wty != t.u32) { uint32_t q = nb++; RE(RI(4, OpBitcast), t.u32, q, x); x = q; }
+                v[k] = x;
+            }
+            r = nb++; RE(RI(7, OpCompositeConstruct), v4, r, v[0], v[1], v[2], v[3]);
+        }
+        RE(RI(2, OpReturnValue), r, RI(1, OpFunctionEnd));
+        (*nfn)++; i = e + 1;
+    }
+    #undef RE
+    #undef RI
+    free(m.at);
+    if (bad || !*nfn) { free(o.w); return NULL; }
+    o.w[3] = nb; *out_nw = o.n; return o.w;
+}
+
 // vka_spv_fout_finite: a pixel shader's float colour outputs written as 0 where the value is NaN or infinite. Each store into an Output variable with a Location that is a
 // float or a float vector (the whole variable, or one component through a one-index access chain) stores OpSelect(OpIsNan | OpIsInf, 0, value) instead, component-wise for
 // a vector. For a shader named by the profile's fs_nan_zero: Ocarina of Time's ground mist (5ad65c0eefd09c7f) divides by a sum that is 0 where the mist's density is 0 and

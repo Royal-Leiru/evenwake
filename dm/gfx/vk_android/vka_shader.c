@@ -406,7 +406,7 @@ static VkResult VKAPI_CALL csm_pfb_(VkDevice d, const VkShaderModuleCreateInfo *
 // helper's own lookup only when the address leaves it: docs/reference/shaders.md, Raw global memory loads one block each on Turnip); 9 is a diagnostic with a wrong
 // picture (every raw load reads the table's sink, no lookup: the bound of what a cheaper lookup can give). Restart only: modules are made once. It sits in front of the
 // pool reads' rewrite, which then takes the patched module. A patched module is a new pipeline to the driver, so every pipeline of those shaders compiles again
-static _Atomic uint64_t g_rl_mods, g_rl_calls, g_rl_refused, g_rl_one;
+static _Atomic uint64_t g_rl_mods, g_rl_calls, g_rl_refused, g_rl_one, g_rl_runs;
 static pthread_once_t g_rl_once = PTHREAD_ONCE_INIT; static int g_rl_mode;
 static void rl_mode_init(void) {
     int md = VKA_ENV("DM_VK_RAWLOAD", 0);
@@ -426,6 +426,14 @@ static VkResult VKAPI_CALL csm_rl(VkDevice d, const VkShaderModuleCreateInfo *ci
     uint32_t *o = vka_spv_rawload(ci->pCode, ci->codeSize / 4, mode, &on, &calls, err, sizeof err);
     if (!o) {
         if (err[0] && atomic_fetch_add(&g_rl_refused, 1) < 8) VRED("raw loads: a module's wide raw load helper not rewritten (%s): used as it is (DM_VK_RAWLOAD=%d)", err, mode);
+        int nf = 0; uint32_t *o2 = mode == 2 && !err[0] && VKA_ENV("DM_VK_RAWLOAD_RUNS", 1) ? vka_spv_rawload_runs(ci->pCode, ci->codeSize / 4, &on, &nf) : NULL;
+        if (o2) {
+            VkShaderModuleCreateInfo c3 = *ci; c3.codeSize = on * 4; c3.pCode = o2;
+            VkResult r2 = csm_pfb_(d, &c3, a, m); free(o2);
+            uint64_t k = atomic_fetch_add(&g_rl_runs, 1) + 1;
+            if (!r2 && !(k & (k - 1))) VLOG("raw loads: %llu modules without a wide helper load at the address itself (DM_VK_RAWLOAD_RUNS)", (unsigned long long)k);
+            return r2;
+        }
         return csm_pfb_(d, ci, a, m);
     }
     if (mode == 2 && VKA_ENV("DM_VK_RAWLOAD_ONE", 1)) {   // the two-body vertex shaders: only the body whose loads are direct now
