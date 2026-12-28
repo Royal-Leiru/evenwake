@@ -23,7 +23,7 @@ if (nxApp && nxPlay) throw new GradleException('nxApp and nxPlay build different
 // with the release key named by the environment (NX_SIGN_STORE, NX_SIGN_ALIAS, NX_SIGN_PASS; the key never lives in this repository). -PnxVersion sets its version
 def nxLive = providers.gradleProperty('nxLive').getOrElse('false') == 'true'
 // -PnxEvenwake=true builds Evenwake's public release (dev.nxnative.android.evenwake; give -PnxApp=evenwake -PnxLabel=Evenwake too): the play app's behaviour, not debuggable. It is
-// signed with the builder's own key (the environment's NX_SIGN_STORE, NX_SIGN_ALIAS, NX_SIGN_PASS, else the Android debug key of ANDROID_USER_HOME); no update check
+// signed with the builder's own key (the environment's NX_SIGN_STORE, NX_SIGN_ALIAS, NX_SIGN_PASS, else the Android debug key of ANDROID_USER_HOME). Only the evenwake app checks for updates, on its own GitHub releases (tags evenwake-vX.Y or evenwake-vX.Y.Z; UpdateCheck.evenwake)
 def nxEvenwake = providers.gradleProperty('nxEvenwake').getOrElse('false') == 'true'
 if (nxEvenwake && !(providers.gradleProperty('nxApp').getOrElse('') in ['evenwake', 'evenwakedual'])) throw new GradleException('nxEvenwake needs -PnxApp=evenwake (or evenwakedual, the second-screen trial beside it)')
 def thorDriverPath = providers.gradleProperty('nxThorDriver').orElse(providers.environmentVariable('NX_THOR_DRIVER')).getOrNull()
@@ -300,6 +300,7 @@ android {
         buildConfigField 'boolean', 'NX_THOR_DRIVER_R3', "${thorExtras.containsKey('r3')}"
         // The release app (dev.asterwake.android, -PnxLive=true) alone checks Asterwake's GitHub releases at start (Updater; a test app only through its update.txt)
         buildConfigField 'boolean', 'NX_LIVE', "$nxLive"
+        buildConfigField 'boolean', 'NX_EVENWAKE', "${nxEvenwake && nxApp == 'evenwake'}"   // Evenwake's release app: checks Evenwake's releases instead
         // The shader library the host loads: <pack>/shaders/v-<DMSH_VK_CHAIN>/dmsh_vk.lib (vka_shader.c); the launcher checks a pack has it before starting the game
         buildConfigField 'String', 'NX_DMSH_CHAIN', "\"${defineOf('dm/gfx/nvn/dmsh_chain.h', 'DMSH_CHAIN')}\""
         buildConfigField 'String', 'NX_DMSH_VK_CHAIN', "\"${defineOf('dm/gfx/nvn/dmsh_chain_vk.h', 'DMSH_VK_CHAIN')}\""

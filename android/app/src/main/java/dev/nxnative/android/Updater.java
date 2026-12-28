@@ -52,7 +52,7 @@ import java.util.Locale;
 import javax.net.ssl.HttpsURLConnection;
 
 /**
- * The in-app updater (release app only, dev.asterwake.android). Once per app start (a new process: not on a resume or a rotation), Home asks every release source
+ * The in-app updater (release apps only: dev.asterwake.android, and Evenwake, dev.nxnative.android.evenwake, which asks its own releases: UpdateCheck.evenwake). Once per app start (a new process: not on a resume or a rotation), Home asks every release source
  * at once, with short timeouts (UpdateCheck.SOURCES: GitHub's releases API for Link-248/asterwake, the list, not /releases/latest: a release may be a
  * pre-release, which /latest skips), each list through a URL with a fresh cache-busting query
  * parameter and Cache-Control: no-cache, so no shared cache in front of a host can answer with an old list (releases(Source)). A source that fails is left out (a log line); when a release in
@@ -122,7 +122,7 @@ final class Updater {
     /** The test app's override (update.txt): key → value; empty in the release app and without the file */
     private static java.util.Map<String, String> override(Context c) {
         java.util.Map<String, String> m = new java.util.HashMap<>();
-        if (BuildConfig.NX_LIVE) return m;
+        if (BuildConfig.NX_LIVE || BuildConfig.NX_EVENWAKE) return m;
         File f = new File(c.getExternalFilesDir(null), "update.txt");
         try {
             if (!f.isFile()) return m;
@@ -142,9 +142,10 @@ final class Updater {
     /** The sources this app asks, in order: UpdateCheck.SOURCES in the release app, those update.txt names in a test app (none without it) */
     static List<UpdateCheck.Source> sources(Context c) {
         if (BuildConfig.NX_LIVE) return UpdateCheck.SOURCES;
+        if (BuildConfig.NX_EVENWAKE) return List.of(UpdateCheck.evenwake());
         java.util.Map<String, String> o = override(c);
         List<UpdateCheck.Source> l = new ArrayList<>();
-        if (o.containsKey("repo")) l.add(UpdateCheck.github(o.get("repo")));
+        if (o.containsKey("repo")) l.add(UpdateCheck.EVENWAKE_REPO.equals(o.get("repo")) ? UpdateCheck.evenwake() : UpdateCheck.github(o.get("repo")));
         if (o.containsKey("forgejo")) l.add(UpdateCheck.forgejo(o.get("forgejo")));
         if (o.containsKey("url")) {
             String u = o.get("url"), host = Uri.parse(u).getHost();
@@ -157,6 +158,13 @@ final class Updater {
 
     /** The version this app compares against: its versionName (a test app's update.txt version= instead) */
     static String version(Context c) { return override(c).getOrDefault("version", BuildConfig.VERSION_NAME); }
+
+    /** That version as numbers; Evenwake's own has two parts (1.5 is 1.5.0). Null: not a release version, no check */
+    private static int[] current(Context c) {
+        List<UpdateCheck.Source> s = sources(c);
+        boolean two = !s.isEmpty() && !s.get(0).tagPrefix.isEmpty();
+        return UpdateCheck.appVersion(two ? UpdateCheck.full(version(c)) : version(c));
+    }
 
     // ---- The check ----
 
@@ -172,7 +180,7 @@ final class Updater {
         URL u = new URL(url);
         if (!"https".equals(u.getProtocol())) throw new Failure("not an https link: " + url);
         HttpsURLConnection c = (HttpsURLConnection) u.openConnection();
-        c.setRequestProperty("User-Agent", "Asterwake-updater");
+        c.setRequestProperty("User-Agent", BuildConfig.NX_EVENWAKE ? "Evenwake-updater" : "Asterwake-updater");
         c.setRequestProperty("Accept", accept);
         if (fresh) {
             c.setRequestProperty("Cache-Control", "no-cache");
@@ -269,7 +277,7 @@ final class Updater {
         new Thread(() -> {
             cleanup(app);
             if (!available(app)) return;
-            int[] cur = UpdateCheck.appVersion(version(app));
+            int[] cur = current(app);
             if (cur == null) { Logs.i(TAG, "check skipped: version " + version(app) + " is not X.Y.Z"); return; }
             UpdateCheck.Update u;
             try {
@@ -298,7 +306,7 @@ final class Updater {
             msg(a, "Updates", Tx.s(R.string.settings_only_the_release_app_dev));
             return;
         }
-        int[] cur = UpdateCheck.appVersion(version(a));
+        int[] cur = current(a);
         if (cur == null) { msg(a, "Updates", Tx.s(R.string.settings_this_build_s_version) + version(a) + Tx.s(R.string.settings_is_not_a_release_version)); return; }
         AlertDialog wait = new PadFocus.Builder(a).setMessage(Tx.s(R.string.settings_checking_for_updates)).setCancelable(false).create();
         wait.show();

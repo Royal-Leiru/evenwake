@@ -101,6 +101,24 @@ public final class UpdateCheckJvmTest {
     static UpdateCheck.Update all(int[] cur, List<UpdateCheck.Release> gh, List<UpdateCheck.Release> fj) { return UpdateCheck.pickAll(Arrays.asList(gh, fj), cur); }
     static String where(UpdateCheck.Update u) { return u == null ? null : u.tag() + "@" + u.release.source.name; }
 
+    /** Evenwake's own releases: tags evenwake-vX.Y[.Z], versions of two parts, nothing else in the list offered */
+    static void evenwake() {
+        UpdateCheck.Source ew = UpdateCheck.evenwake();
+        eq("https://api.github.com/repos/Royal-Leiru/evenwake/releases?per_page=10", ew.api, "Evenwake's releases API");
+        eq("1.5.0", UpdateCheck.full("1.5"), "two parts"); eq("v1.5.2", UpdateCheck.full("v1.5.2"), "three parts stay");
+        eq("1.5.0-preview", UpdateCheck.full("1.5-preview"), "a preview"); eq("1", UpdateCheck.full("1"), "one part stays"); eq(null, UpdateCheck.full(null), "null");
+        StringBuilder j = new StringBuilder("[");
+        for (String t : new String[] {"evenwake-v1.4", "evenwake-v1.10", "evenwake-v1.5.1", "evenwake-v1.11-preview", "v9.0.0", "evenwake-test", "other-v8.0"})
+            j.append(j.length() > 1 ? "," : "").append("{\"tag_name\":\"" + t + "\",\"assets\":[{\"name\":\"x.apk.sha256\",\"size\":83,\"browser_download_url\":\"https://github.com/Royal-Leiru/evenwake/releases/download/" + t + "/x.apk.sha256\"},"
+                    + "{\"name\":\"x.apk\",\"size\":9,\"browser_download_url\":\"https://github.com/Royal-Leiru/evenwake/releases/download/" + t + "/x.apk\"}]}");
+        List<UpdateCheck.Release> l = UpdateCheck.parse(j + "]", ew);
+        UpdateCheck.Update u = UpdateCheck.pick(l, UpdateCheck.appVersion(UpdateCheck.full("1.5")), false, UpdateCheck.HOTFIX);
+        eq("1.10.0", u == null ? null : u.label(), "1.10 is above 1.5.1; a foreign tag and a preview are not offered");
+        eq("x.apk", u == null ? null : u.apk.name, "the APK, not its checksum file");
+        eq(null, UpdateCheck.pick(l, UpdateCheck.appVersion(UpdateCheck.full("1.10")), false, UpdateCheck.HOTFIX), "up to date");
+        eq("v9.0.0", UpdateCheck.parse(j + "]", GH).get(4).tag, "another source's tags stay as they are");
+    }
+
     /** The release sources: their fixed APIs, parsing both APIs' JSON (fixture: a recorded, trimmed Forgejo answer), the newest across sources, the asset hosts */
     static void sources(String fixture) throws java.io.IOException {
         eq(1, UpdateCheck.SOURCES.size(), "one source");
@@ -339,6 +357,8 @@ public final class UpdateCheckJvmTest {
         eq(true, UpdateCheck.busted(GH.api, "1").startsWith(GH.api), "GitHub's as well");
         eq("https://api.github.com/repos/Link-248/asterwake/releases?per_page=10", UpdateCheck.SOURCES.get(0).api, "the source's own URL is unchanged");
         eq(null, UpdateCheck.busted(null, "t"), "null");
+
+        evenwake();
 
         // release notes (ReleaseNotes)
         notes();

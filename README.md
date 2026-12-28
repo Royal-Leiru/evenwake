@@ -58,7 +58,7 @@ no sooner: chests, locked doors and the boss with the compass, shops and games o
 4. Optional: frame generation needs `Lossless.dll` from your own copy of Lossless Scaling. Pick it in the settings.
 5. Optional: to bring a save over, use **Saves › Back up saves** in Asterwake, then **Saves › Import save** in Evenwake.
 
-Evenwake does not check for updates. Install a newer APK over the old one; uninstalling deletes its saves.
+From 1.5 on, Evenwake asks GitHub at start whether this project has a newer release, and shows its notes with **Update** and **Later**. Nothing is downloaded or installed unless you choose it. Version 1.4 and older do not check: install the newer APK over the old one. Uninstalling deletes the saves.
 
 ## Build
 

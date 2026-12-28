@@ -23,6 +23,7 @@ final class Prefs {
      * on every check, nothing is migrated at start. A choice writes both keys, so an older app installed later (a rollback) keeps the player's choice too.
      */
     static String updateChannel(Context c) {
+        if (BuildConfig.NX_EVENWAKE) return UpdateCheck.HOTFIX;   // no channels: every release but previews
         SharedPreferences p = of(c);
         return UpdateCheck.channel(p.getString("update_channel", null), p.contains("hotfix_updates") ? p.getBoolean("hotfix_updates", true) : null);
     }

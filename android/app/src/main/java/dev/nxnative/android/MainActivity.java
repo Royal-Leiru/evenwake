@@ -849,7 +849,7 @@ public final class MainActivity extends Activity {
         updateRow = new Ui.Setting(this, "🔄", Tx.s(R.string.common_check_for_updates), v -> Updater.checkNow(this)).chevron(this);
         upd.addView(updateRow.view);
         channelRow = Updater.channelSetting(this);   // Update channel: Stable, Hotfix or Preview; names a newer release on another channel
-        upd.addView(channelRow.view);
+        if (!BuildConfig.NX_EVENWAKE) upd.addView(channelRow.view);   // Evenwake has one kind of release
         String runLine = Updater.runningBuild(Prefs.updateChannel(this));   // what kind of build this is: a preview or a hotfix says so; a weekly release says nothing
         if (!runLine.isEmpty()) Ui.add(upd, Ui.small(this, runLine), 8);
         Updater.seen(this);   // Settings shows the waiting update: the dot goes (a critical one keeps it)

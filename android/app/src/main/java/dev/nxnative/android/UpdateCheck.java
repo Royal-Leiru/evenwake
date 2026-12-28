@@ -32,6 +32,7 @@ final class UpdateCheck {
      */
     static final class Source {
         final String name, api, accept, page; final List<String> assetHosts;
+        String tagPrefix = "";   // what the source's release tags start with before their version ("evenwake-"): tags without it are never offered (parse)
         Source(String name, String api, String accept, String page, String... assetHosts) {
             this.name = name; this.api = api; this.accept = accept; this.page = page; this.assetHosts = Arrays.asList(assetHosts);
         }
@@ -59,6 +60,27 @@ final class UpdateCheck {
      * checked by SHA-256); release tags are plain vX.Y.Z (or vX.Y.Z-preview), so tags like v0.3.51-aw131 are never offered.
      */
     static final List<Source> SOURCES = List.of(github(REPO));
+
+    static final String EVENWAKE_REPO = "Royal-Leiru/evenwake";
+
+    /** Evenwake's own releases, the only ones its release app asks: their tags are evenwake-vX.Y or evenwake-vX.Y.Z (also with -preview) */
+    static Source evenwake() { Source s = github(EVENWAKE_REPO); s.tagPrefix = "evenwake-"; return s; }
+
+    private static final Pattern SHORT = Pattern.compile("([vV]?\\d{1,6}\\.\\d{1,6})(-.*)?");
+
+    /** A version of two parts with its third: v1.5 as v1.5.0, 1.5-preview as 1.5.0-preview; anything else as it is */
+    static String full(String version) {
+        if (version == null) return null;
+        Matcher m = SHORT.matcher(version.trim());
+        return m.matches() ? m.group(1) + ".0" + (m.group(2) == null ? "" : m.group(2)) : version;
+    }
+
+    /** A source's tag as the version the rest of this class reads: unchanged without a tagPrefix, else the full version behind it; "" (never offered) without it */
+    static String plainTag(String tag, Source s) {
+        if (tag == null) return "";
+        if (s.tagPrefix.isEmpty()) return tag;
+        return tag.trim().startsWith(s.tagPrefix) ? full(tag.trim().substring(s.tagPrefix.length())) : "";
+    }
 
     /** One release: tag_name, draft, prerelease, body and its assets, and the source that listed it */
     static final class Release {
@@ -101,7 +123,7 @@ final class UpdateCheck {
                 assets.add(new Asset(n == null ? "" : n, u == null ? "" : u, Json.num(a, "size"), Json.str(a, "digest")));
             }
             String tag = Json.str(r, "tag_name"), body = Json.str(r, "body");
-            out.add(new Release(tag == null ? "" : tag, Json.bool(r, "draft"), Json.bool(r, "prerelease"), body == null ? "" : body, assets, s));
+            out.add(new Release(plainTag(tag, s), Json.bool(r, "draft"), Json.bool(r, "prerelease"), body == null ? "" : body, assets, s));
         }
         return out;
     }
