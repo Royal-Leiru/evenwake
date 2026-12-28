@@ -386,7 +386,7 @@ Deferring edge hashes until after the first tracked compressed texture upload (`
 
 Hyrule Field cliff flashes lined up with sampled texture-pool slots that held the null view before their lighting images had been uploaded. The Adreno 740 Turnip recommendation `DM_VK_OOT_LIGHT_ATLAS_PREFETCH=1` prepares single-mip BC5 maps and three-layer BC6H/BC7 arrays when writing their sampled slots, at any dimensions. Three long-route runs on Thor with Turnip 944ddb8 and the encoder enabled reported zero baked-lighting atlas misses. The recorded run did not reproduce the cliff flash. GPU fence waits still caused occasional long frames.
 
-On Adreno 740 with the current bundled Universal v3 driver, the profile recommends **Skip query waits on** after the GPU readiness check. Until 2026-12-24 it also turned **Skip occlusion counts** off there, to keep real visibility results; since then the counts are skipped (Kokiri Forest, below). Explicit choices still apply.
+On Adreno 740 with the current bundled Universal v3 driver, the profile recommends **Skip query waits on** after the GPU readiness check. Until 2026-12-24 it also turned **Skip occlusion counts** off there, to keep real visibility results; from then until 2026-12-28 the counts were skipped (Kokiri Forest, below). Now they are made again there, but only where they pay (Open world, below). Explicit choices still apply.
 
 On a 16 GB Thor, the nine shared warm routes averaged 26.01 FPS with grouped waits and 26.05 FPS with counts skipped. The runs logged 104 and 69 frame intervals of at least 50 ms respectively. One launch per setting leaves the pacing difference uncertain. The recommendation prioritizes accurate visibility at similar average FPS.
 
@@ -429,6 +429,22 @@ Since then the profile holds the game at 30 fps there (`fps_cap 30`), for even p
 - **RAM saver** starts On on 16 GB since Evenwake 1.1: after a walk to the pool Android closed the game at Home 4 of 4 times without it and 0 of 4 with it (about 9.6 against 8.9 GB held). The three places still ran at 30.0 with it.
 - Water and wet stone looked the same with the reflection cube renewed every turn and every fourth.
 - Without the raised floor (no overlay at 1280x720) the game's dynamic resolution falls to 569x320 and stays there, for 2.3 ms.
+
+**Open world (AYN Thor, bundled driver, 2026-12-28).** Adult Link, Smooth, no frame generation, frame rate cap 60, 20 s standing at each spot:
+
+| Place | Evenwake 1.4, fps / GPU ms | Now, fps / GPU ms |
+|---|---|---|
+| Hyrule Field, on Epona | 25.4 / 37.7 | 27.8 / 33.7 |
+| Kakariko Village | 31.0 / 30.2 | 32.4 / 28.8 |
+| Zora River | 32.1 / 29.5 | 32.7 / 28.9 |
+
+- **Occlusion counts only where they pay** (`DM_VK_OQ_AUTO`, bundled driver with query waits batched): 8 frames in every 120 are counted as a probe. Counting stays on while the GPU leaves out at least 38 % of the tested blocks, and goes off below 35 % or with fewer than 250 blocks a frame. It is on in Hyrule Field and at Lon Lon Ranch, off in Kakariko and at Zora River.
+- Lon Lon Ranch, counts by themselves against `DM_VK_OCCLUSION=0`: 29.2 against 27.5 fps, GPU 32.3 against 34.8 ms. Three light or undecided spots were even.
+- **Cheaper counts**: a draw under a render condition begins no query, its report is taken from the condition (`DM_VK_OQ_COND`), and the bundled driver copies results a slot apart in one block (`oq-copy.patch`).
+- The rest of the gain, and all of it where the counts are off, comes from the raw-load changes (`DM_VK_RAWLOAD_ONE`, `DM_VK_RAWLOAD_RUNS`).
+- The slowest 1 % of frames did not improve reliably: 22 to 26 fps in Hyrule Field and 26 to 29 at Zora River from run to run.
+- Rides across the field and pictures with the counts on and off showed nothing missing. With the camera pressed against a cliff and Link faded over the whole picture one stop ran at 17 fps, with the counts on and off.
+- Not measured: young Link, Castle Town, Kokiri Forest.
 
 Only Kokiri Forest was measured with these settings. Hyrule Field, Castle Town, the castle gate and the dungeons were not.
 
