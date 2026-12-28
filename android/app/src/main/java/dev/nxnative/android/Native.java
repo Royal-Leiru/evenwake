@@ -232,10 +232,15 @@ final class Native {
     static native void prepareSkip();
     /** The game data the bottom screen shows (dm/host/android/oot_bottom.c): fills out in BottomScreen's order; 1 when the running game is one the host can read and a save is loaded, else 0 */
     static native int bottomStatus(int[] out);
-    /** The area's map picture the host has: a number that changes with the area, 0 none; and the picture itself, {width, height, ARGB...}, null when it cannot be made */
-    static native int bottomMapSerial();
     /** A part of the running picture for the bottom screen (dm/gfx/vk_android/vka_pane.c): the part as shares of the picture, the most pixels, pictures a second (0 stops them);
      *  the newest picture's R, G, B, A bytes go into out (direct, mostW * mostH * 4). Returns width << 16 | height, or 0 when there is no new one */
     static native int pane(float x, float y, float w, float h, int mostW, int mostH, int rate, java.nio.ByteBuffer out);
-    static native int[] bottomMap();
+    /** The current area's map, or a floor of the current dungeon (from the lowest, -1 the player's), {width, height, ARGB...}; null when the game has none. Rooms the player has not been in are not on it */
+    static native int[] bottomMap(int floor);
+    /** The ways out on that map: x and y in 1/10000 of the picture and the turn in degrees, for each */
+    static native int[] bottomExits(int floor);
+    /** An item's picture by the number bottomStatus gives it (200: the Gold Skulltula token), {width, height, ARGB...}; null when there is none */
+    static native int[] bottomIcon(int which);
+    /** UTF-8 in the game's language. 0: the open quests, a line each, name, tab, what to do next; 1: the current place's name */
+    static native byte[] bottomText(int what);
 }

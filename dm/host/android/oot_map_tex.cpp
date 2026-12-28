@@ -18,6 +18,8 @@ namespace {
 struct Kind { int bytes, bw, bh; };
 Kind kind_of(uint32_t type) {
     switch (type) {
+    case 0x02: return {1, 1, 1};
+    case 0x09: return {2, 1, 1};
     case 0x0b: return {4, 1, 1};
     case 0x1a: case 0x1d: return {8, 4, 4};
     case 0x1b: case 0x1c: case 0x1e: case 0x20: return {16, 4, 4};
@@ -53,10 +55,12 @@ uint32_t *oot_bntx_argb(const uint8_t *f, size_t n, int *pw, int *ph, char *why,
         const uint8_t *s = &lin[size_t{y / k.bh} * row + size_t{x / k.bw} * k.bytes];
         uint8_t b[4 * 4 * 4]; memset(b, 0, sizeof b);
         switch (type) {   // each writes a whole block of its own, cut to the picture below
+        case 0x02: case 0x09: b[0] = s[0]; b[1] = type == 0x09 ? s[1] : 0; b[3] = 255; break;
         case 0x0b: memcpy(b, s, 4); break;
         case 0x1a: bcn::DecodeBc1(s, b, 0, 0, 4, 4); break;
         case 0x1b: bcn::DecodeBc2(s, b, 0, 0, 4, 4); break;
         case 0x1c: bcn::DecodeBc3(s, b, 0, 0, 4, 4); break;
+        case 0x1d: { uint8_t r[16]; bcn::DecodeBc4(s, r, 0, 0, 4, 4, (fmt & 0xff) == 2); for (int i = 0; i < 16; i++) { b[4 * i] = r[i]; b[4 * i + 3] = 255; } break; }
         case 0x20: bcn::DecodeBc7(s, b, 0, 0, 4, 4); break;
         default: free(out); snprintf(why, why_n, "format %#x: not a colour picture", fmt); return nullptr;
         }

@@ -1,68 +1,85 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Evenwake's bottom screen for The Legend of Zelda: Ocarina of Time (Switch 2), main build e0f3ccfaf50065ae: the numbers BottomScreen.java shows. Read only: nothing here writes to the game.
 //
-// Counts: gmd::GameDataMgr's Int table (dm/games/0400486024DEC000/README.md, Cheats): the manager at [main+0x4e842a8], the records at [manager+0xd8], 0x28 bytes each, the current
-// value at +0x1c. The record indices are those of the build's GameDataList, as in the profile's cheat file.
-// Position: the camera update passes the wide-picture gate (main+0x4c5340, oot_wide.c) with its owner in x19; [x19+0x10] is the camera, whose world matrix is at +0x31c (position,
-// then the rows of right, up and back). Its look-at target, the player, is on the guest's stack beside x6 at that moment.
+// Counts, the item on ZR, the player's place and heading: the game data (oot_gmd.h), by name. The map: oot_map.c. The quests: oot_quest.c.
+// Heading and the item's count follow the game's own rules: the map's own heading (Player_Rot_For_Map, degrees counter-clockwise from north), a bow's arrows, a slingshot's seeds.
 #include "hle.h"
 #include "dm.h"
 #include <math.h>
 #include <stdatomic.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "wide_shape.h"
+#include "oot_gmd.h"
+#include "oot_map.h"
 
-enum { MGR = 0x4e842a8, INTS = 0xd8, REC = 0x28, VAL = 0x1c };
-enum { CAM = 0x10, MATRIX = 0x31c };
-static const short INDEX[13] = {963, 964, 965, 967, 962, 1006, 1007, 1011, 1019, 1020, 1021, 1032, 1065};   // BottomScreen's order: life, most life, magic, most magic, rupees, arrows ... tokens
+enum { LIFE, LIFE_MAX, MAGIC, MAGIC_MAX, RUPEES, ITEM, ITEM_COUNT, TOKENS, PIECES, MAP_U, MAP_V, HEADING, MAP_KIND, MAP_SERIAL, FLOOR, FLOORS, FLOOR_FIRST, FLOOR_BEEN, QUEST_SERIAL, STATUS_N };   // BottomScreen.S_*
+
+// The items that go on ZR, as the game data names them (PlayerStatus.AssignableItem); the picture of each in UI/Tex/Icon; what is counted for it, NULL for an item that is not used up
+static const struct { const char *name, *icon, *count; } ITEMS[] = {
+    {"Empty", NULL, NULL}, {"DekuStick", "Item_DekuStick", "Item_DekuStick"}, {"DekuNut", "Item_DekuNut", "Item_DekuNut"}, {"Bomb", "Item_Bomb", "Item_Bomb"}, {"Boomerang", "Item_Boomerang", NULL},
+    {"SlingShot", "Weapon_Range_SlingShot", "Item_DekuSeed"}, {"Hookshot", "Item_Hookshot", NULL}, {"Longshot", "Item_Longshot", NULL}, {"Hammer", "Item_Hammer", NULL}, {"GlassTruth", "Armor_GlassTruth", NULL},
+    {"Bombchu", "Item_Bombchu", "Item_Bombchu"}, {"DinFire", "Item_DinFire", NULL}, {"FaroreWind", "Item_FaroreWind", NULL}, {"NayruLove", "Item_NayruLove", NULL}, {"MagicBean", "Item_MagicBean", "Item_MagicBean"},
+    {"FishingRod", "Item_FishingRod", NULL}, {"Lure", "Weapon_Lure", NULL}, {"SinkLure", "Weapon_SinkingLure", NULL}, {"NormalLure", "Weapon_Lure", NULL},
+    {"KeatonMask", "Armor_Child_Mask_Keaton", NULL}, {"SkullMask", "Armor_Child_Mask_Skull", NULL}, {"SpookyMask", "Armor_Child_Mask_Spooky", NULL}, {"BunnyMask", "Armor_Child_Mask_Bunny", NULL},
+    {"TruthMask", "Armor_Child_Mask_Truth", NULL}, {"GoronMask", "Armor_Child_Mask_Goron", NULL}, {"ZoraMask", "Armor_Child_Mask_Zora", NULL}, {"GerudoMask", "Armor_Child_Mask_Gerudo", NULL},
+    {"HeavyBoot", "Armor_Adult_HeavyBoot", NULL}, {"HoverBoot", "Armor_Adult_HoverBoot", NULL}, {"Bow", "Weapon_Range_Bow", "Item_Arrow_Normal"}, {"FireArrow", "Pouch_Range_BowAndArrow_Fire", "Item_Arrow_Normal"},
+    {"IceArrow", "Pouch_Range_BowAndArrow_Ice", "Item_Arrow_Normal"}, {"LightArrow", "Pouch_Range_BowAndArrow_Light", "Item_Arrow_Normal"}, {"WeirdEgg", "Item_WeirdEgg", NULL}, {"AlarmCucco", "Item_AlarmCucco", NULL},
+    {"ZeldaLetter", "Item_ZeldaLetter", NULL}, {"PocketEgg", "Item_PocketEgg", NULL}, {"PocketCucco", "Item_PocketCucco", NULL}, {"CojiroCucco", "Item_CojiroCucco", NULL}, {"OddMushroom", "Item_OddMushroom", NULL},
+    {"OddPowder", "Item_OddPowder", NULL}, {"PoacherSaw", "Item_PoacherSaw", NULL}, {"BrokenSword", "Item_BrokenSword", NULL}, {"Prescription", "Item_Prescription", NULL}, {"EyeballFrog", "Item_EyeballFrog", NULL},
+    {"EyeDrop", "Item_EyeDrop", NULL}, {"ClaimCheck", "Item_ClaimCheck", NULL}, {"ScrubBusinessSeed", "Item_ScrubBusinessSeed", "Item_ScrubBusinessSeed"}, {"SheikahWarp", NULL, NULL}, {"Amiibo", NULL, NULL},
+};
+enum { ITEMS_N = sizeof ITEMS / sizeof *ITEMS, BOTTLE = 100, TOKEN = 200 };   // a picture's number: a row above, 100 + what a bottle holds, the Gold Skulltula token
+static const char *const HELD[][2] = {{"Empty", "Item_Bottle"}, {"RedPotion", "Item_Bottle_RedPotion"}, {"GreenPotion", "Item_Bottle_GreenPotion"}, {"BluePotion", "Item_Bottle_BluePotion"}, {"BlueFire", "Item_Bottle_BlueFire"},
+    {"Fish", "Item_Bottle_Fish"}, {"Letter", "Item_Bottle_Letter"}, {"BigPoe", "Item_Bottle_BigPoe"}, {"Poe", "Item_Bottle_Poe"}, {"Bug", "Item_Bottle_Bug"}, {"Fairy", "Item_Bottle_Fairy"}, {"MaxMilk", "Item_Bottle_Milk"}, {"HalfMilk", "Item_Bottle_HalfMilk"}};
+enum { HELD_N = sizeof HELD / sizeof *HELD };
 
 static int probe(void) { static int on = -1; if (on < 0) { const char *e = getenv("DM_OOT_BOTTOM_PROBE"); on = e && *e == '1'; } return on; }
 static int ours(void) { const char *b = dm_main_build(); return b && !strcmp(b, "e0f3ccfaf50065ae4ea01eb5aeb13b1a"); }   // empty until the game is loaded
-static int rd8(uint64_t at, uint64_t *v) { return at && !(at & 7) && !plat_mem_read(at, v, 8); }
+void oot_map_opened(const char *path), oot_quest_opened(const char *path);   // oot_map.c, oot_quest.c
+void oot_bottom_opened(const char *path) { oot_map_opened(path); oot_quest_opened(path); }   // hle_fs.c: every file the game opens
 
-void oot_map_opened(const char *path) __attribute__((weak)); int oot_map_uv(const float at[3], float *u, float *v) __attribute__((weak));   // oot_map.c
-void oot_bottom_opened(const char *path) { if (oot_map_opened) oot_map_opened(path); }   // hle_fs.c: every file the game opens
-
-static _Atomic uint32_t g_at[3], g_yaw;   // floats' bits: the player in the world, the way the camera looks (degrees clockwise from north, -z)
-static _Atomic unsigned g_updates;
-static void put(_Atomic uint32_t *to, float f) { uint32_t u; memcpy(&u, &f, 4); atomic_store_explicit(to, u, memory_order_relaxed); }
-static float take(_Atomic uint32_t *from) { uint32_t u = atomic_load_explicit(from, memory_order_relaxed); float f; memcpy(&f, &u, 4); return f; }
-void oot_bottom_camera(const uint64_t *r) {   // a guest thread, once a camera and frame
-    uint64_t o; float m[12], s[40];   // the camera's world matrix, position first, then its rows; a window of the guest's stack
-    if (!ours() || !rd8(r[19] + CAM, &o) || !o || plat_mem_read(o + MATRIX, m, sizeof m)) return;
-    float eye[3] = {m[0], m[1], m[2]}, fwd[3] = {-m[5], -m[8], -m[11]};
-    if (fabsf(fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2] - 1) > 0.02f || r[6] < 0x10000 || (r[6] & 3) || plat_mem_read(r[6] - 0x20, s, sizeof s)) return;
-    for (int i = 0; i + 6 <= 40; i++) {   // the look-at call's target, its up vector (0, 1, 0) after it: checked against the matrix, so nothing else passes for it
-        if (s[i + 3] != 0 || s[i + 4] != 1 || s[i + 5] != 0) continue;
-        float d[3] = {s[i] - eye[0], s[i + 1] - eye[1], s[i + 2] - eye[2]}, l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-        if (!(l > 0.3f && l < 60) || !((d[0] * fwd[0] + d[1] * fwd[1] + d[2] * fwd[2]) / l > 0.99f)) continue;
-        for (int k = 0; k < 3; k++) put(&g_at[k], s[i + k]);
-        put(&g_yaw, (float)(atan2(fwd[0], -fwd[2]) * 180 / M_PI));
-        atomic_fetch_add_explicit(&g_updates, 1, memory_order_relaxed); return;
+static int stock(const char *item, int32_t *v) { char k[80]; snprintf(k, sizeof k, "PouchData.%s.StockNum", item); return gd_int(gd_hash(k), v); }
+static void on_zr(int *item, int *n) {   // -1: not known; n -1: not counted
+    *item = *n = -1; int child = gd_bool(gd_hash("Sequence_IsChildhood")); uint32_t v; int32_t c;
+    if (child < 0 || !gd_enum(gd_hash(child ? "PlayerStatus.AssignableItem.Child" : "PlayerStatus.AssignableItem.Adult"), &v)) return;
+    for (int i = 0; i < ITEMS_N; i++) if (gd_hash(ITEMS[i].name) == v) { *item = i; if (ITEMS[i].count && stock(ITEMS[i].count, &c)) *n = c; return; }
+    for (char l = 'A'; l <= 'E'; l++) {
+        char b[16], k[96]; snprintf(b, sizeof b, "Bottle%c", l); if (gd_hash(b) != v) continue;
+        snprintf(k, sizeof k, "PlayerStatus.AssignableItem.BottleInfo.%s.BottleItem", b); if (!gd_enum(gd_hash(k), &v)) return;
+        for (int i = 0; i < HELD_N; i++) if (gd_hash(HELD[i][0]) == v) *item = BOTTLE + i;
+        return;
     }
 }
 
-int oot_bottom_where(float at[3], float *yaw) {
-    if (!atomic_load_explicit(&g_updates, memory_order_relaxed)) return 0;
-    for (int k = 0; k < 3; k++) at[k] = take(&g_at[k]);
-    *yaw = take(&g_yaw); return 1;
+uint32_t *oot_bntx_argb(const uint8_t *file, size_t n, int *w, int *h, char *why, size_t why_n) __attribute__((weak));   // oot_map_tex.cpp, in this game's host only
+uint8_t *dm_fs_zs(const char *path, size_t *n);
+__attribute__((visibility("default"))) uint32_t *nxhost_bottom_icon(int which, int *w, int *h) {   // an item's picture from the player's own game, ARGB; the caller frees it
+    const char *n = which == TOKEN ? "Item_Token_Gold" : which >= BOTTLE && which < BOTTLE + HELD_N ? HELD[which - BOTTLE][1] : which >= 0 && which < ITEMS_N ? ITEMS[which].icon : NULL;
+    if (!n || !ours() || !oot_bntx_argb) return NULL;
+    char f[96], why[96]; size_t l; snprintf(f, sizeof f, "content:/UI/Tex/Icon/%s.bntx.zs", n);
+    uint8_t *p = dm_fs_zs(f, &l); uint32_t *px = p ? oot_bntx_argb(p, l, w, h, why, sizeof why) : NULL; free(p); return px;
 }
 
+int oot_quest_serial(void);   // oot_quest.c
 __attribute__((visibility("default"))) int nxhost_bottom_status(int *out, int n) {
-    if (!ours() || n < 16) return 0;
-    uint64_t base = (uint64_t)(uintptr_t)ws_main_base(), mgr, recs;
-    if (!base || !rd8(base + MGR, &mgr) || !rd8(mgr + INTS, &recs) || !recs) return 0;
-    for (int i = 0; i < 13; i++) { int32_t v; if (plat_mem_read(recs + (uint64_t)INDEX[i] * REC + VAL, &v, 4)) return 0; out[i] = v; }
-    if (out[1] < 4 || out[1] > 400) return 0;   // no save loaded yet
-    float at[3], yaw, u, v; out[13] = out[14] = -1; out[15] = 0;
-    if (oot_bottom_where(at, &yaw)) {
-        out[15] = (int)lrintf(yaw * 10);
-        if (oot_map_uv && oot_map_uv(at, &u, &v)) { out[13] = (int)lrintf(u * 10000); out[14] = (int)lrintf(v * 10000); }
-        static _Atomic int beat; if (probe() && atomic_fetch_add(&beat, 1) % 25 == 0)
-            LOG("oot bottom: life %d/%d magic %d/%d rupees %d counts %d %d %d %d %d %d %d %d; at %.2f %.2f %.2f yaw %.1f; %u camera updates", out[0], out[1], out[2], out[3], out[4], out[5], out[6], out[7], out[8],
-                out[9], out[10], out[11], out[12], at[0], at[1], at[2], yaw, atomic_load(&g_updates));
-    }
+    if (!ours() || n < STATUS_N) return 0;
+    static const char *const NUM[] = {"PlayerStatus.Life", "PlayerStatus.MaxLife", "PlayerStatus.MP", "PlayerStatus.MPMax", "PlayerStatus.CurrentRupee"}; int32_t v; float yaw; char scene[64];
+    if (!gd_text(0x1d6189dau, scene, sizeof scene) || !scene[0]) return 0;   // the title, or between two saves: the game data holds a new game's values
+    for (int i = 0; i < STATUS_N; i++) out[i] = -1;
+    for (int i = 0; i < 5; i++) { if (!gd_int(gd_hash(NUM[i]), &v)) return 0; out[LIFE + i] = v; }
+    if (out[LIFE_MAX] < 4 || out[LIFE_MAX] > 400) return 0;   // no save loaded yet
+    on_zr(&out[ITEM], &out[ITEM_COUNT]);
+    if (stock("Item_Token_Gold", &v)) out[TOKENS] = v;
+    if (stock("Obj_Heart_Piece", &v)) out[PIECES] = v;
+    out[HEADING] = gd_float(gd_hash("Player_Rot_For_Map"), &yaw) && isfinite(yaw) ? (int)lrintf(-yaw * 10) : 0;
+    struct oot_map_state m; oot_map_update(&m);
+    if (m.u >= 0) { out[MAP_U] = (int)lrintf(m.u * 10000); out[MAP_V] = (int)lrintf(m.v * 10000); }
+    out[MAP_KIND] = m.kind; out[MAP_SERIAL] = m.serial; out[FLOOR] = m.floor; out[FLOORS] = m.floors; out[FLOOR_FIRST] = m.first; out[FLOOR_BEEN] = m.been;
+    out[QUEST_SERIAL] = oot_quest_serial();
+    static _Atomic int beat; if (probe() && atomic_fetch_add(&beat, 1) % 25 == 0)
+        LOG("oot bottom: life %d/%d magic %d/%d rupees %d item %d x %d tokens %d pieces %d; map %d #%d at %d %d heading %d, floor %d of %d from %d, been %#x; quests #%d", out[LIFE], out[LIFE_MAX], out[MAGIC], out[MAGIC_MAX],
+            out[RUPEES], out[ITEM], out[ITEM_COUNT], out[TOKENS], out[PIECES], out[MAP_KIND], out[MAP_SERIAL], out[MAP_U], out[MAP_V], out[HEADING], out[FLOOR], out[FLOORS], out[FLOOR_FIRST], out[FLOOR_BEEN], out[QUEST_SERIAL]);
     return 1;
 }

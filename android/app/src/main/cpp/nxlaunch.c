@@ -743,12 +743,15 @@ JNIEXPORT jstring JNICALL Java_dev_nxnative_android_Native_prepareStatus(JNIEnv 
     if (nxhost_pso_prepare_status) nxhost_pso_prepare_status(buf, sizeof buf);
     return (*env)->NewStringUTF(env, buf);
 }
-// The bottom screen (BottomScreen.java): Ocarina of Time's game data and area map, read only (dm/host/android/oot_bottom.c, oot_map.cpp); absent in the other games' hosts
+// The bottom screen (BottomScreen.java): Ocarina of Time's game data, maps, pictures of items and quest texts, read only (dm/host/android/oot_bottom.c, oot_map.c, oot_quest.c); absent in the other games' hosts
 #pragma weak nxhost_bottom_status
-#pragma weak nxhost_bottom_map_serial
 #pragma weak nxhost_bottom_map
-int nxhost_bottom_status(int *out, int n), nxhost_bottom_map_serial(void);
-uint32_t *nxhost_bottom_map(int *w, int *h);   // ARGB, the caller frees it
+#pragma weak nxhost_bottom_icon
+#pragma weak nxhost_bottom_exits
+#pragma weak nxhost_bottom_text
+int nxhost_bottom_status(int *out, int n), nxhost_bottom_exits(int floor, int *out, int most);
+uint32_t *nxhost_bottom_map(int floor, int *w, int *h), *nxhost_bottom_icon(int which, int *w, int *h);   // ARGB, the caller frees it
+char *nxhost_bottom_text(int what);                                                                       // UTF-8, the caller frees it
 JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_bottomStatus(JNIEnv *env, jclass cls, jintArray out) {
     (void)cls; if (!nxhost_bottom_status || !out) return 0;
     jint v[32]; int n = (*env)->GetArrayLength(env, out); if (n > 32) n = 32;
@@ -757,13 +760,23 @@ JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_bottomStatus(JNIEnv *env
     if (r > 0) (*env)->SetIntArrayRegion(env, out, 0, n, v);
     return r;
 }
-JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_bottomMapSerial(JNIEnv *env, jclass cls) { (void)env; (void)cls; return nxhost_bottom_map_serial ? nxhost_bottom_map_serial() : 0; }
-JNIEXPORT jintArray JNICALL Java_dev_nxnative_android_Native_bottomMap(JNIEnv *env, jclass cls) {
-    (void)cls; if (!nxhost_bottom_map) return NULL;
-    int wh[2] = {0, 0}; uint32_t *px = nxhost_bottom_map(&wh[0], &wh[1]); if (!px) return NULL;
+static jintArray argb(JNIEnv *env, uint32_t *px, const int wh[2]) {   // {width, height, pixels...}; px is freed
+    if (!px) return NULL;
     jintArray a = (*env)->NewIntArray(env, 2 + wh[0] * wh[1]);
     if (a) { (*env)->SetIntArrayRegion(env, a, 0, 2, wh); (*env)->SetIntArrayRegion(env, a, 2, wh[0] * wh[1], (const jint *)px); }
     free(px); return a;
+}
+JNIEXPORT jintArray JNICALL Java_dev_nxnative_android_Native_bottomMap(JNIEnv *env, jclass cls, jint floor) { (void)cls; int wh[2] = {0, 0}; return nxhost_bottom_map ? argb(env, nxhost_bottom_map(floor, &wh[0], &wh[1]), wh) : NULL; }
+JNIEXPORT jintArray JNICALL Java_dev_nxnative_android_Native_bottomIcon(JNIEnv *env, jclass cls, jint which) { (void)cls; int wh[2] = {0, 0}; return nxhost_bottom_icon ? argb(env, nxhost_bottom_icon(which, &wh[0], &wh[1]), wh) : NULL; }
+JNIEXPORT jintArray JNICALL Java_dev_nxnative_android_Native_bottomExits(JNIEnv *env, jclass cls, jint floor) {
+    (void)cls; jint v[72]; int n = nxhost_bottom_exits ? nxhost_bottom_exits(floor, v, 24) : 0; jintArray a = (*env)->NewIntArray(env, 3 * n);
+    if (a && n) (*env)->SetIntArrayRegion(env, a, 0, 3 * n, v);
+    return a;
+}
+JNIEXPORT jbyteArray JNICALL Java_dev_nxnative_android_Native_bottomText(JNIEnv *env, jclass cls, jint what) {   // bytes: NewStringUTF takes another UTF-8
+    (void)cls; char *t = nxhost_bottom_text ? nxhost_bottom_text(what) : NULL; if (!t) return NULL;
+    jsize n = (jsize)strlen(t); jbyteArray a = (*env)->NewByteArray(env, n); if (a) (*env)->SetByteArrayRegion(env, a, 0, n, (const jbyte *)t);
+    free(t); return a;
 }
 #pragma weak nxhost_pane
 int nxhost_pane(float x, float y, float w, float h, int most_w, int most_h, int rate, void *px);   // dm/gfx/vk_android/vka_pane.c

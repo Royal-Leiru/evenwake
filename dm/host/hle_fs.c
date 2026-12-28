@@ -1169,11 +1169,12 @@ static int64_t img_serve(mount_t *m, int64_t k, const char *path) {
 }
 // Xbox button labels (DM_XBOX_LABELS=1, below h_fs_GetFileOpenMode): a font archive the game opens is served patched from memory; -1 when it is not one or the patch did not apply
 static int labels_open(const char *path, int mode);
+static __thread int g_labels_busy;   // this thread reads for the host itself
 void oot_bottom_opened(const char *path) __attribute__((weak));   // dm/host/android/oot_bottom.c: the area the game loads
 HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Result, h_fs_OpenFile, uint64_t *out, const char *path, int mode) { dm_thread_service_request();
     pthread_once(&g_fslog_once, fslog_init);
     int mi; int64_t k; uint64_t fst0 = now_ns();
-    if (oot_bottom_opened) oot_bottom_opened(path);
+    if (oot_bottom_opened && !g_labels_busy) oot_bottom_opened(path);   // not the files the bottom screen reads itself (dm_fs_zs)
     { int lf = labels_open(path, mode); if (lf >= 0) { g_fmode[lf] = (uint8_t)mode; *out = FH_OUT(lf); return RES_OK; } }
     if (img_path(path, &mi, &k)) {
         if (k < 0) return err_res("open", path);
@@ -1461,7 +1462,6 @@ static int labels_on(void) {
     }
     return on;
 }
-static __thread int g_labels_busy;
 // An anonymous file for the patched archive: a memfd on Linux and Android; elsewhere (the Mac host has no memfd_create) an unlinked temporary file
 static int lb_anon_fd(void) {
 #ifdef __linux__
