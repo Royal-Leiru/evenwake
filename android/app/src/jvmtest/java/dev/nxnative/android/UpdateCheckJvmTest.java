@@ -113,7 +113,7 @@ public final class UpdateCheckJvmTest {
                     + "{\"name\":\"x.apk\",\"size\":9,\"browser_download_url\":\"https://github.com/Royal-Leiru/evenwake/releases/download/" + t + "/x.apk\"}]}");
         List<UpdateCheck.Release> l = UpdateCheck.parse(j + "]", ew);
         UpdateCheck.Update u = UpdateCheck.pick(l, UpdateCheck.appVersion(UpdateCheck.full("1.5")), false, UpdateCheck.HOTFIX);
-        eq("1.10.0", u == null ? null : u.label(), "1.10 is above 1.5.1; a foreign tag and a preview are not offered");
+        eq("1.10", u == null ? null : u.label(), "1.10 is above 1.5.1; a foreign tag and a preview are not offered");
         eq("x.apk", u == null ? null : u.apk.name, "the APK, not its checksum file");
         eq(null, UpdateCheck.pick(l, UpdateCheck.appVersion(UpdateCheck.full("1.10")), false, UpdateCheck.HOTFIX), "up to date");
         eq("v9.0.0", UpdateCheck.parse(j + "]", GH).get(4).tag, "another source's tags stay as they are");

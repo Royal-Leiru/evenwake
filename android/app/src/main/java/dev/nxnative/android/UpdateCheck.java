@@ -162,7 +162,11 @@ final class UpdateCheck {
         Update(Release r, int[] v, Asset a, String sha256) { release = r; version = v; apk = a; this.sha256 = sha256; }
         String tag() { return release.tag; }
         /** The version as players read it: the tag without its v ("0.3.47", "0.3.47-preview") */
-        String label() { String t = release.tag.trim(); return t.startsWith("v") || t.startsWith("V") ? t.substring(1) : t; }
+        String label() {
+            String t = release.tag.trim();
+            if (release.source != null && !release.source.tagPrefix.isEmpty()) t = t.replaceFirst("^([vV]?\\d+\\.\\d+)\\.0(?=-|$)", "$1");   // Evenwake's 1.5.0 is its 1.5 (full)
+            return t.startsWith("v") || t.startsWith("V") ? t.substring(1) : t;
+        }
     }
 
     private static final Pattern TAG = Pattern.compile("[vV]?(\\d{1,6})\\.(\\d{1,6})\\.(\\d{1,6})");
