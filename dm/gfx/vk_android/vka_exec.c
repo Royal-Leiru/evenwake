@@ -281,9 +281,9 @@ void vka_oq_draw(void) {   // vka_draw.c: a draw about to be recorded in the ope
 static uint64_t g_rcs_n[RCG_N], g_rcs_d[RCG_N], g_rcs_fb[RCGF_N], g_rcs_gread, g_rcs_gunread, g_rcs_gskip, g_rcs_gskipd, g_rcs_copies, g_rcs_cq;   // statistics (rc_stats)
 // DM_VK_OQ_AUTO (live, default 1; only with batched query waits, TU_OQ_WFI=2): samples are counted only where that pays. The game draws several hundred test boxes a frame that are left out while nothing counts (vka_draw.c), so counting
 // costs about a millisecond on an Adreno 740 and wins only where enough of what the boxes test is hidden. Counting stays off (reports read 1, the DM_VK_OCCLUSION=0 path) but for OQA_PROBE
-// frames in every OQA_EVERY; it goes on while the draws the GPU left out are at least OQA_ON percent of the blocks it decided, and off again below OQA_OFF. A drawn segment's report always
+// frames in every OQA_EVERY; it goes on while the draws the GPU left out are at least OQA_ON percent of the blocks it decided, and off again below OQA_OFF (or with fewer than OQA_MIN blocks a frame: too little to win). A drawn segment's report always
 // reads 1 with it (oq_done), so what the game reads does not change when counting goes on or off
-enum { OQA_EVERY = 120, OQA_PROBE = 8, OQA_WIN = 60, OQA_MIN = 100, OQA_ON = 38, OQA_OFF = 35 };
+enum { OQA_EVERY = 120, OQA_PROBE = 8, OQA_WIN = 60, OQA_MIN = 250, OQA_ON = 38, OQA_OFF = 35 };
 static int oq_auto(void) { return V.query_draw_count && VKA_ENV("DM_VK_OQ_AUTO", 1); }
 static int oq_auto_off(void) {   // at a samples-passed reset: 1 = not counted now
     static uint64_t f0, f1, r0, d0; static int on;
@@ -292,7 +292,7 @@ static int oq_auto_off(void) {   // at a samples-passed reset: 1 = not counted n
         f1 = g_frame;
         uint64_t at = f1 - f0, rd = g_rcs_gread - r0, dr = g_rcs_gskipd - d0;
         if (at >= (on ? OQA_WIN : OQA_EVERY)) {
-            int now = rd >= OQA_MIN && dr * 100 >= rd * (on ? OQA_OFF : OQA_ON);
+            int now = rd >= OQA_MIN * (on ? at : OQA_PROBE) && dr * 100 >= rd * (on ? OQA_OFF : OQA_ON);
             if (now != on) VLOG("occlusion queries: counting %s at frame %llu (%llu draws hidden of %llu blocks tested)", now ? "on" : "off", (unsigned long long)g_frame, (unsigned long long)dr, (unsigned long long)rd);
             on = now; f0 = f1; r0 = g_rcs_gread; d0 = g_rcs_gskipd; at = 0;
         }
