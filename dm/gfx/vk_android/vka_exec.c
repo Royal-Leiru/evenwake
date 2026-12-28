@@ -230,6 +230,11 @@ static struct { VkQueryPool pool; int precise; PFN_vkResetQueryPool hreset; PFN_
 static int g_oq = -1;                           // 1 counted; 0 the constant 1 (DM_VK_OCCLUSION=0, no device, no host query reset or no pool); -1 not decided yet
 static int g_oq_count, g_oq_fresh, g_oq_open;   // a samples-passed reset came (draws count); a reset since the last report (its count starts from 0); a query is active in the open pass
 static int g_oq_mute;                           // the segment's report is one nothing tests (DM_VK_OQ_TESTED): its draws begin no query and it counts 1
+// DM_VK_OQ_COND=1 (live): a segment whose draws all stand under one render condition begins no query: the pass that counted its object did so already. Its report reads the condition's
+// own outcome, taken from the two records when it is written (oq_done; they were written before it, in order). g_oq_by: the condition's records (0: none), g_oq_bym its mode,
+// g_oq_d0 the draws at the segment's reset, g_oq_bye 1 + the draws where conditioning was switched off again (0: still on)
+static uint64_t g_oq_by, g_oq_d0, g_oq_bye; static uint32_t g_oq_bym;
+enum { OQ_AS_COND = 0x100 };                    // pop.type of such a report, + the mode; q0: the records
 static uint32_t g_oq_lost;                      // draws of the segment that count 1 sample each (no query, or skipped by the replay)
 static uint64_t g_oq_head, g_oq_seg0;           // the next query's sequence number; the segment's first
 static uint8_t g_oq_want[OQ_N];                 // the query in the slot is one whose result a render condition may test (rcg_want): set when it begins, cleared by its report
@@ -277,7 +282,7 @@ static void oq_reset(int mute) {   // OP_RESET_COUNTER(SAMPLES_PASSED); mute: th
     g_oqs_reset++;
     if (!oq_on()) return;
     oq_close(); if (!g_oq_mute || !mute) vka_draw_run_break();   // (between two segments without queries an instanced run goes on)
-    g_oq_mute = mute;
+    g_oq_mute = mute; g_oq_by = g_oq_bye = 0; g_oq_d0 = g_stat_draws;
     if (g_oq_head > g_oq_seg0 && g_cb) post((pop){6, 0, 0, 0, 0, g_oq_seg0, g_oq_head});   // the queries since the last report: no report reads them (after a hang they are not given back)
     g_oq_seg0 = g_oq_head; g_oq_count = 1; g_oq_fresh = 1; g_oq_lost = 0;
 }
@@ -291,9 +296,14 @@ static int oq_report(uint64_t ad, uint32_t t, oq_seg *sg) {   // OP_REPORT_COUNT
     // Store and reload the attachments through vka_rp_end. The reported count and its completion fence still use the regular query path.
     int split = g_oq_open && vka_rp_depth(NULL, NULL) &&
                 VKA_ENV("DM_VK_OQ_SPLIT_PASS", DM_GAME_OCCLUSION_SPLIT_PASS && V.driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY);
+    uint64_t by = g_oq_by; uint32_t by_lost = g_oq_lost;
+    if (by && g_oq_bye && g_stat_draws + 1 != g_oq_bye) by = 0;   // draws after the conditioning ended: seen
     if (g_oq_mute) { g_oqs_mute++; if (!g_oq_lost) g_oq_lost = 1; }   // (no query: visible, so a condition that does test it draws, and its next report is counted)
     oq_close(); if (!g_oq_mute) vka_draw_run_break();   // (draws after it begin a new query; an instanced run is not extended across the report, even with no query open)
-    post((pop){5, (uint32_t)g_oq_fresh, g_oq_lost, t, ad, g_oq_seg0, g_oq_head});
+    if (!by) post((pop){5, (uint32_t)g_oq_fresh, g_oq_lost, t, ad, g_oq_seg0, g_oq_head});
+    else if (g_stat_draws == g_oq_d0) post((pop){5, 1, by_lost, t, ad, 0, 0});   // nothing drawn: 0 samples
+    else post((pop){5, 1, by_lost, OQ_AS_COND + g_oq_bym, ad, by, 0});
+    if (g_oq_by) { g_oq_by = 0; g_oq_mute = 0; }   // (draws after the report count again)
     *sg = (oq_seg){g_oq_seg0, g_oq_head, g_oq_lost, (uint32_t)g_oq_fresh};
     g_oq_seg0 = g_oq_head; g_oq_fresh = 0; g_oq_lost = 0;
     if (split) vka_rp_end();
@@ -315,6 +325,10 @@ static void oq_done(const pop *o, uint64_t ticks) {   // post_run, after the fen
             VkResult e = replay_query(OQ.get, OQ.pool, s, k, 16 * (size_t)k, r, 16, VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);   // (no wait: VK_NOT_READY leaves the unavailable ones 0)
             for (uint32_t i = 0; i < k; i++) if (e < 0 || !r[2 * i + 1]) { sum++; atomic_fetch_add_explicit(&g_oqs_unav, 1, memory_order_relaxed); } else sum += r[2 * i];
             q += k;
+        }
+        if (o->type >= OQ_AS_COND) {   // DM_VK_OQ_COND
+            uint64_t a, b; memcpy(&a, (const void *)(uintptr_t)o->q0, 8); memcpy(&b, (const void *)(uintptr_t)(o->q0 + 16), 8);
+            sum += o->type == OQ_AS_COND ? a == b : a != b;
         }
         if (o->mode) g_oq_acc = 0;
         g_oq_acc += sum;
@@ -367,6 +381,7 @@ static uint64_t g_sub_queries0;
 static int g_rcg_on;   // conditional rendering is active in the open pass
 static uint64_t g_rcg_lo, g_rcg_copied;   // queries whose results are copied into the predicate buffer: lo .. copied (sequence numbers; copied: recorded)
 static uint64_t g_rcs_n[RCG_N], g_rcs_d[RCG_N], g_rcs_fb[RCGF_N], g_rcs_gread, g_rcs_gunread, g_rcs_gskip, g_rcs_gskipd, g_rcs_copies, g_rcs_cq;   // statistics (rc_stats)
+enum { G_ST = 48 };   // bytes from one result to the next in the predicate buffer: Turnip's own query slots, so its copy can be one block (the bytes between are not used)
 enum { RCG_RING = 8192 };   // GPU-predicated blocks whose results are read back for the statistics
 typedef struct { uint64_t sub, q; uint32_t draws, inv; } rcg_ent; static rcg_ent g_rcgr[RCG_RING]; static uint64_t g_rcgr_h, g_rcgr_t; static int64_t g_rcg_cur = -1;
 static int rcg_init(void) {   // the predicate buffer (one 32-bit result per query of the ring), once: 0 = no GPU path on this device
@@ -376,7 +391,7 @@ static int rcg_init(void) {   // the predicate buffer (one 32-bit result per que
     G.begin = (PFN_vkCmdBeginConditionalRenderingEXT)vk.vkGetDeviceProcAddr(V.dev, "vkCmdBeginConditionalRenderingEXT"); G.end = (PFN_vkCmdEndConditionalRenderingEXT)vk.vkGetDeviceProcAddr(V.dev, "vkCmdEndConditionalRenderingEXT");
     G.copy = (PFN_vkCmdCopyQueryPoolResults)vk.vkGetDeviceProcAddr(V.dev, "vkCmdCopyQueryPoolResults");
     V.query_draw_count = V.query_draw_count && vk.vkCmdDrawIndexedIndirectCount && vk.vkCmdDrawIndirectCount;
-    VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = 4ull * OQ_N, .usage = VK_BUFFER_USAGE_CONDITIONAL_RENDERING_BIT_EXT | VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+    VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = (uint64_t)G_ST * OQ_N, .usage = VK_BUFFER_USAGE_CONDITIONAL_RENDERING_BIT_EXT | VK_BUFFER_USAGE_TRANSFER_DST_BIT};
     if (V.query_draw_count) bi.usage |= VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
     if (!G.begin || !G.end || !G.copy || vk.vkCreateBuffer(V.dev, &bi, NULL, &G.buf)) { G.buf = VK_NULL_HANDLE; VRED("render conditions on the GPU: no predicate buffer: conditions on occlusion reports in flight draw"); return 0; }
     VkMemoryRequirements mr; vk.vkGetBufferMemoryRequirements(V.dev, G.buf, &mr);
@@ -398,7 +413,7 @@ static void rcg_cmd(const void *a) {
     rcg_arg w; memcpy(&w, a, sizeof w);
     if (vka_hung()) return;
     if (!w.begin) { G.end(w.cb); return; }
-    VkConditionalRenderingBeginInfoEXT bi = {VK_STRUCTURE_TYPE_CONDITIONAL_RENDERING_BEGIN_INFO_EXT, .buffer = G.buf, .offset = 4ull * w.slot, .flags = w.inv ? VK_CONDITIONAL_RENDERING_INVERTED_BIT_EXT : 0};
+    VkConditionalRenderingBeginInfoEXT bi = {VK_STRUCTURE_TYPE_CONDITIONAL_RENDERING_BEGIN_INFO_EXT, .buffer = G.buf, .offset = (uint64_t)G_ST * w.slot, .flags = w.inv ? VK_CONDITIONAL_RENDERING_INVERTED_BIT_EXT : 0};
     G.begin(w.cb, &bi);
 }
 static void rcg_rec(uint32_t begin) { rcg_arg w = {g_cb, begin, S.rc_slot, S.rc_inv}; if (!vka_enc_call(rcg_cmd, &w, sizeof w)) rcg_cmd(&w); }   // in order with the encoder's calls
@@ -411,7 +426,7 @@ vka_span vka_rcg_draw(int single, vka_span *args) {
             (!args || vka_scratch(sizeof(VkDrawIndexedIndirectCommand), 4, args))) {
             vka_rcg_pass_end();   // the preceding draw in this block may have required a global predicate
             g_rc_paths |= args ? RC_DIRECT : RC_MESH;
-            return (vka_span){.buf = G.buf, .off = 4ull * S.rc_slot};
+            return (vka_span){.buf = G.buf, .off = (uint64_t)G_ST * S.rc_slot};
         }
         if (!g_rcg_on) { rcg_rec(1); g_rcg_on = 1; g_rc_paths |= RC_PRED; }
     }
@@ -421,7 +436,7 @@ void vka_rcg_pass_end(void) { if (g_rcg_on) { g_rcg_on = 0; if (g_cb) rcg_rec(0)
 static void rcg_block_end(void) { vka_rcg_pass_end(); if (S.rc_gpu) { S.rc_gpu = 0; vka_draw_run_break(); } g_rcg_cur = -1; }   // (an instanced run joins no draw across the block's edge)
 // 32-bit results (the predicate is 32 bits): Vulkan wraps or saturates a larger count, so only a query of exactly a multiple of 2^32 samples could read 0
 typedef struct { VkCommandBuffer cb; uint32_t first, n; } rcg_cp;
-static void rcg_copy_cmd(const void *a) { rcg_cp w; memcpy(&w, a, sizeof w); if (!vka_hung()) G.copy(w.cb, OQ.pool, w.first, w.n, G.buf, 4ull * w.first, 4, VK_QUERY_RESULT_WAIT_BIT); }
+static void rcg_copy_cmd(const void *a) { rcg_cp w; memcpy(&w, a, sizeof w); if (!vka_hung()) G.copy(w.cb, OQ.pool, w.first, w.n, G.buf, (uint64_t)G_ST * w.first, G_ST, VK_QUERY_RESULT_WAIT_BIT); }
 static void rcg_flush(void) {   // sub_commit, outside any pass: the queries this submission began (each ended in its pass), copied to their slots
     if (!g_cb || vka_hung() || g_oq != 1 || g_oq_head == g_rcg_copied || !rcg_init()) return;
     if (!VKA_ENV("DM_VK_RC_GPU", 0)) { g_rcg_lo = g_rcg_copied = g_oq_head; return; }   // (none copied: no condition may use them)
@@ -443,7 +458,7 @@ static void rcg_resolve(void) {   // sub_begin: the predicated blocks of finishe
     while (g_rcgr_t < g_rcgr_h) {
         const rcg_ent *r = &g_rcgr[g_rcgr_t % RCG_RING];
         if (!rc_sub_done(r->sub)) break;
-        if (G.map && rcg_slot_ok(r->q, g_rcg_lo, g_rcg_copied, g_oq_head, OQ_N)) { uint32_t v = G.map[r->q % OQ_N]; g_rcs_gread++; if (r->inv ? v != 0 : v == 0) { g_rcs_gskip++; g_rcs_gskipd += r->draws; } }
+        if (G.map && rcg_slot_ok(r->q, g_rcg_lo, g_rcg_copied, g_oq_head, OQ_N)) { uint32_t v = G.map[r->q % OQ_N * (G_ST / 4)]; g_rcs_gread++; if (r->inv ? v != 0 : v == 0) { g_rcs_gskip++; g_rcs_gskipd += r->draws; } }
         else g_rcs_gunread++;
         g_rcgr_t++;
     }
@@ -2589,6 +2604,10 @@ static int oq_unread(const uint8_t *p) {
 }
 // OP_RENDER_COND on two counter records (mode 0 / 1): 1 = skipped on the CPU. Sets S.rc_cat and, for a block that goes to the GPU, S.rc_gpu / rc_slot / rc_inv
 static int rc_cond(const p_render_cond *rc, const uint8_t *next) {
+    if (g_oq_by) { g_oq_by = 0; if (!g_oq_lost) g_oq_lost = 1; }   // a second condition in the segment: its report reads 1
+    else if (g_oq_count && g_oq_fresh && !g_oq_mute && !g_oq_open && !g_oq_lost && g_oq_head == g_oq_seg0 && g_stat_draws == g_oq_d0 && g_cb && VKA_ENV("DM_VK_OQ_COND", 0)) {
+        g_oq_mute = 1; g_oq_by = rc->addr; g_oq_bym = rc->mode; g_oq_bye = 0;
+    }
     int on = VKA_ENV("DM_VK_RC_GPU", 0) != 0, why, which, inv; uint64_t q[2]; rcg_side s[2];
     rc_side(rc->addr, on, &s[0], &q[0]); rc_side(rc->addr + 16, on, &s[1], &q[1]);
     int r = rcg_decide(rc->mode, s[0], s[1], !on ? 0 : G.buf ? 2 : 1, &why, &which, &inv);
@@ -2684,7 +2703,7 @@ static int exec(const uint8_t *p, int depth) {   // 1: parked at a wait (g_pk ho
         case OP_RENDER_COND: { const p_render_cond *rc = a;
             rcg_block_end();   // a block on the GPU ends at the next condition (Render conditions on the GPU)
             S.rc_eval = rc->mode < 2;
-            if (rc->mode >= 2) S.rc_skip = rc->mode == 3;
+            if (rc->mode >= 2) { S.rc_skip = rc->mode == 3; if (g_oq_by && !g_oq_bye) g_oq_bye = g_stat_draws + 1; }
             else S.rc_skip = rc_cond(rc, p + h.size);
             break; }
         case OP_RESET_COUNTER: { uint64_t t; memcpy(&t, a, 8); if (t == NVN_COUNTER_TYPE_SAMPLES_PASSED) oq_reset(oq_unread(p + h.size)); break; }
