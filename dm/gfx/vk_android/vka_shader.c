@@ -406,7 +406,7 @@ static VkResult VKAPI_CALL csm_pfb_(VkDevice d, const VkShaderModuleCreateInfo *
 // helper's own lookup only when the address leaves it: docs/reference/shaders.md, Raw global memory loads one block each on Turnip); 9 is a diagnostic with a wrong
 // picture (every raw load reads the table's sink, no lookup: the bound of what a cheaper lookup can give). Restart only: modules are made once. It sits in front of the
 // pool reads' rewrite, which then takes the patched module. A patched module is a new pipeline to the driver, so every pipeline of those shaders compiles again
-static _Atomic uint64_t g_rl_mods, g_rl_calls, g_rl_refused;
+static _Atomic uint64_t g_rl_mods, g_rl_calls, g_rl_refused, g_rl_one;
 static pthread_once_t g_rl_once = PTHREAD_ONCE_INIT; static int g_rl_mode;
 static void rl_mode_init(void) {
     int md = VKA_ENV("DM_VK_RAWLOAD", 0);
@@ -427,6 +427,15 @@ static VkResult VKAPI_CALL csm_rl(VkDevice d, const VkShaderModuleCreateInfo *ci
     if (!o) {
         if (err[0] && atomic_fetch_add(&g_rl_refused, 1) < 8) VRED("raw loads: a module's wide raw load helper not rewritten (%s): used as it is (DM_VK_RAWLOAD=%d)", err, mode);
         return csm_pfb_(d, ci, a, m);
+    }
+    if (mode == 2 && VKA_ENV("DM_VK_RAWLOAD_ONE", 1)) {   // the two-body vertex shaders: only the body whose loads are direct now
+        size_t n1 = 0; int why = 0; uint32_t *o1 = vka_spv_rawload_one(o, on, &n1, &why);
+        if (!o1) VLOG("raw loads: one body: refused %d (%zu words)", why, on);
+        if (o1) {
+            free(o); o = o1; on = n1;
+            uint64_t k = atomic_fetch_add(&g_rl_one, 1) + 1;
+            if (!(k & (k - 1))) VLOG("raw loads: %llu two-body modules cut to the body without the pool table (DM_VK_RAWLOAD_ONE)", (unsigned long long)k);
+        }
     }
     VkShaderModuleCreateInfo c2 = *ci; c2.codeSize = on * 4; c2.pCode = o;
     VkResult r = csm_pfb_(d, &c2, a, m);

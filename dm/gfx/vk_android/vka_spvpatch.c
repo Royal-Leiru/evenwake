@@ -1843,6 +1843,118 @@ fail:
 }
 #undef RE
 #undef RLI
+// What a store writes: the variable at the root of its pointer and a key of the constant indices on the way (whole: none). 0: an index that is no module-level constant
+static int rl_dest(const uint32_t *w, const uint32_t *at, uint32_t bound, size_t fns, uint32_t p, uint32_t *root, uint64_t *key) {
+    uint64_t k = 0;
+    for (int n = 0; n < 8 && p < bound && at[p]; n++) {
+        const uint32_t *in = w + at[p]; uint32_t op = in[0] & 0xffff, len = in[0] >> 16;
+        if (op == OpVariable) { *root = p; *key = k; return 1; }
+        if (op != OpAccessChain && op != OpInBoundsAccessChain) return 0;
+        for (uint32_t j = len; j-- > 4;) { uint32_t c = in[j]; if (c >= bound || !at[c] || at[c] >= fns || (w[at[c]] & 0xffff) != OpConstant) return 0; k = k * 1000003u + w[at[c] + 3] + 1; }
+        p = in[3];
+    }
+    return 0;
+}
+// Keep the copy's instruction at word i and what it uses of the copy: plain values and loads of what no shader stage writes here (inputs, buffers; not Output 3, Function 7). 0: it needs more
+static int rl_keep(const uint32_t *w, uint32_t bound, const uint32_t *def, const uint32_t *at, uint8_t *gone, uint8_t *kept, size_t i, int depth) {
+    uint32_t op = w[i] & 0xffff, len = w[i] >> 16;
+    if (depth > 24 || op == OpPhi || op == OpFunctionCall || op == OpConvertUToPtr || op == OpLabel) return 0;
+    if (op == OpLoad) {
+        uint32_t p = w[i + 3];
+        for (int n = 0; n < 8 && p < bound && def[p] && ((w[def[p]] & 0xffff) == OpAccessChain || (w[def[p]] & 0xffff) == OpInBoundsAccessChain); n++) p = w[def[p] + 3];
+        if (p >= bound || !at[p] || (w[at[p]] & 0xffff) != OpVariable || w[at[p] + 3] == 3 || w[at[p] + 3] == SCPrivate || w[at[p] + 3] == 7) return 0;
+    }
+    if (!no_result(op)) { gone[w[i + 2]] = 0; kept[w[i + 2]] = 1; }
+    for (uint32_t k = no_result(op) ? 1 : 3; k < len; k++) {
+        uint32_t x = w[i + k];
+        if (!pf_lit(op, k) && x < bound && def[x] && !kept[x] && !rl_keep(w, bound, def, at, gone, kept, def[x], depth + 1)) return 0;
+    }
+    return 1;
+}
+// vka_spv_rawload_one: the vertex shaders vk_android_spv.py direct_raw_loads gave two bodies, cut back to one once every raw load is at its own address (mode 2). Their
+// main is a copy that finds each pointer's pool table entry (a table search in the driver's once-a-draw code, 2,293 instructions of it on Turnip) and checks every load
+// against it, then `if (!ok)` the module's own body, which stores every output again. vka_spv_rawload redirects calls, so it reached only that second body, which never
+// ran. Here main becomes that body alone. Taken only when main is exactly that shape: its last selection is (merge end, condition ok, end, slow), the slow block is
+// straight, calls a function, uses no id of the copy, stores every output the copy stores, or that store needs plain values
+// only and stays (an output a later pass gave main); what follows end is straight too and uses no id of the copy; the copy itself loads
+// through physical pointers and calls nothing.
+// NULL: another shape (or out of memory), the module is used as it is
+uint32_t *vka_spv_rawload_one(const uint32_t *w, size_t nw, size_t *out_nw, int *why) {
+    *why = 0;
+    if (nw < 5 || w[0] != 0x07230203) { *why = 1; return NULL; }
+    uint32_t entry = 0, bound = w[3]; size_t fn = 0, first = 0, sm = 0, end = 0;
+    for (size_t i = 5; i < nw && !end; i += w[i] >> 16) {
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16;
+        if (!len || i + len > nw) { *why = 2; return NULL; }
+        if (op == OpEntryPoint && len >= 3) { if (entry) { *why = 3; return NULL; } entry = w[i + 2]; }
+        else if (op == OpFunction && len >= 5) fn = w[i + 2] == entry ? i : 0;
+        else if (fn && op == OpLabel && !first) first = i;
+        else if (fn && op == OpSelectionMerge && len == 3) sm = i;
+        else if (fn && op == OpFunctionEnd) end = i;
+    }
+    if (!end || !first || !sm) { *why = 4; return NULL; }
+    size_t bc = sm + 3, sl = bc + 4;
+    if (sl + 2 >= end || w[bc] != (4u << 16 | OpBranchConditional) || w[bc + 2] != w[sm + 1] || w[sl] != (2u << 16 | OpLabel) || w[sl + 1] != w[bc + 3]) { *why = 5; return NULL; }
+    size_t body = sl + 2, be = 0; int phys = 0, calls = 0;
+    uint8_t *gone = calloc(bound ? bound : 1, 1); uint8_t *kept = calloc(bound ? bound : 1, 1), *kst = calloc(nw, 1); uint32_t *at = calloc(bound ? bound : 1, 4), *def = calloc(bound ? bound : 1, 4); vec_t o = {0};
+    if (!gone || !at || !def || !kept || !kst) { free(gone); free(at); free(def); free(kept); free(kst); *why = 6; return NULL; }
+    #define GONE(r) do { uint32_t r_ = (r); if (r_ < bound) gone[r_] = 1; } while (0)
+    for (size_t i = first + 2; i < body; i += w[i] >> 16) {   // the copy: every id it defines goes, but function variables
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16;
+        if (op == OpVariable) continue;
+        if (op == OpFunctionCall) { *why = 7; goto no; }   // (it reads directly: no helper call)
+        phys += op == OpConvertUToPtr;
+        if (op == OpLabel) GONE(w[i + 1]); else if (!no_result(op) && len >= 3) { GONE(w[i + 2]); if (w[i + 2] < bound) def[w[i + 2]] = (uint32_t)i; }
+    }
+    for (size_t i = body; i < end; i += w[i] >> 16) {
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16;
+        if (op == OpBranch) { be = i; break; }
+        if (op == OpLabel || op == OpSelectionMerge || op == OpLoopMerge || op == OpBranchConditional || op == OpSwitch || op == OpReturn || op == OpKill || op == OpUnreachable || op == OpPhi || op == OpVariable) { *why = 8; goto no; }
+        calls += op == OpFunctionCall;
+        for (uint32_t k = no_result(op) ? 1 : 3; k < len; k++) if (!pf_lit(op, k) && w[i + k] < bound && gone[w[i + k]]) { *why = 9; goto no; }
+    }
+    if (!be || !phys || !calls || w[be + 1] != w[sm + 1] || w[be + 2] != (2u << 16 | OpLabel) || w[be + 3] != w[sm + 1]) {
+        *why = 1000 + !be + 2 * !phys + 4 * !calls; goto no;
+    }
+    for (size_t i = be + 4; i < end; i += w[i] >> 16) {   // what a later pass put after both bodies: straight too
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16;
+        if (op == OpReturn) { if (i + 1 != end) { *why = 16; goto no; } break; }
+        if (is_term(op) || op == OpLabel || op == OpSelectionMerge || op == OpLoopMerge || op == OpPhi || op == OpVariable) { *why = 17; goto no; }
+        for (uint32_t k = no_result(op) ? 1 : 3; k < len; k++) if (!pf_lit(op, k) && w[i + k] < bound && gone[w[i + k]]) { *why = 18; goto no; }
+    }
+    for (size_t i = 5; i < end; i += w[i] >> 16) {
+        uint32_t op = w[i] & 0xffff, r = op == OpVariable || op == OpConstant || op == OpAccessChain || op == OpInBoundsAccessChain ? w[i + 2] : 0;
+        if (r && r < bound) at[r] = (uint32_t)i;
+    }
+    for (size_t i = first + 2; i < body; i += w[i] >> 16) {   // every output the copy stores, the body stores (that part of it, or the whole)
+        uint32_t ra, rb; uint64_t ka, kb; int same = 0;
+        if ((w[i] & 0xffff) != OpStore) continue;
+        if (!rl_dest(w, at, bound, first, w[i + 1], &ra, &ka)) { *why = 19; goto no; }
+        for (size_t j = body; j < be && !same; j += w[j] >> 16) same = (w[j] & 0xffff) == OpStore && rl_dest(w, at, bound, first, w[j + 1], &rb, &kb) && ra == rb && (ka == kb || !kb);
+        if (!same) {   // (the output stored more than once: each store stays, in order)
+            if (!rl_keep(w, bound, def, at, gone, kept, i, 0)) { *why = 20; goto no; }
+            kst[i] = 1;
+        }
+    }
+    GONE(w[sm + 1]);
+    #undef GONE
+    if (!put_n(&o, w, 5)) { *why = 11; goto no; }
+    for (size_t i = 5; i < first; i += w[i] >> 16) {   // names and decorations of the copy's ids go with it
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16;
+        if ((op == 5 || op == 71 || op == 332) && len >= 2 && w[i + 1] < bound && gone[w[i + 1]]) continue;   // OpName, OpDecorate, OpDecorateId
+        if (!put_n(&o, w + i, len)) { *why = 12; goto no; }
+    }
+    if (!put_n(&o, w + first, 2)) { *why = 13; goto no; }
+    for (size_t i = first + 2; i < body; i += w[i] >> 16) if ((w[i] & 0xffff) == OpVariable && !put_n(&o, w + i, w[i] >> 16)) { *why = 14; goto no; }
+    for (size_t i = first + 2; i < body; i += w[i] >> 16) {
+        uint32_t op = w[i] & 0xffff;
+        if ((op == OpStore ? kst[i] : op != OpVariable && !no_result(op) && w[i + 2] < bound && kept[w[i + 2]]) && !put_n(&o, w + i, w[i] >> 16)) { *why = 14; goto no; }
+    }
+    if (!put_n(&o, w + body, be - body) || !put_n(&o, w + be + 4, nw - be - 4)) { *why = 15; goto no; }
+    free(gone); free(at); free(def); free(kept); free(kst); *out_nw = o.n; return o.w;
+no:
+    free(gone); free(at); free(def); free(kept); free(kst); free(o.w); return NULL;
+}
 
 // vka_spv_fout_finite: a pixel shader's float colour outputs written as 0 where the value is NaN or infinite. Each store into an Output variable with a Location that is a
 // float or a float vector (the whole variable, or one component through a one-index access chain) stores OpSelect(OpIsNan | OpIsInf, 0, value) instead, component-wise for

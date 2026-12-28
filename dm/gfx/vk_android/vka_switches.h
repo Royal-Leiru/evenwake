@@ -433,6 +433,7 @@
     X(DM_VK_RANGE_WATCH_FROM,    0, live, draw, "", 0, "=<frame>: with DM_VK_RANGE_WATCH, the first frame followed (default 0)") \
     X(DM_VK_RANGE_WATCH_LINES,   400, live, draw, "", 0, "=<n>: with DM_VK_RANGE_WATCH, the most lines logged in a run (default 400)") \
     X(DM_VK_RAWLOAD,             0, restart, shader, "", 0, "1, 2 (with DM_VK_GIDENT active: every raw load at its own address, one range check, no table) or 9: the 16-byte raw global memory loads of a shader (docs/reference/shaders.md, Raw global memory loads...") \
+    X(DM_VK_RAWLOAD_ONE,         1, restart, shader, "", 0, "0: with DM_VK_RAWLOAD=2, keep both bodies of the vertex shaders direct_raw_loads rewrote (the first searches the pool table every draw)") \
     X(DM_VK_RAWLOAD_SPV,         VKS_AT_USE, env, host, "", 0, "(read outside vk_android) =<file>: a SPIR-V module with a 16-byte raw global memory load helper that t_android_spvpatch rewrites with...") \
     X(DM_VK_RC_COPY,             1, live, sync, "", 0, "0: every occlusion query's result is copied for the GPU's render conditions, not only those a condition tested lately") \
     X(DM_VK_RC_GPU,              0, live, sync, "", 0, "=1: render conditions on occlusion reports still in flight are decided on the GPU (VK_EXT_conditional_rendering) instead of drawing as unknown on the CPU") \
