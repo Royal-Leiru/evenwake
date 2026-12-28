@@ -1,0 +1,55 @@
+diff --git a/src/freedreno/ir3/ir3_sched.c b/src/freedreno/ir3/ir3_sched.c
+index 3f7bb6f..1bfad42 100644
+--- a/src/freedreno/ir3/ir3_sched.c
++++ b/src/freedreno/ir3/ir3_sched.c
+@@ -95,6 +95,9 @@ struct ir3_sched_ctx {
+    int sy_delay;
+    int ss_delay;
+ 
++   /* Components live in the block so far, without what came in from others. */
++   int live;
++
+    /* We order the scheduled (sy)/(ss) producers, and keep track of the
+     * index of the last waited on instruction, so we can know which
+     * instructions are still outstanding (and therefore would require us to
+@@ -246,6 +249,8 @@ cycle_count(struct ir3_instruction *instr)
+    }
+ }
+ 
++static int live_effect(struct ir3_instruction *instr);
++
+ static void
+ schedule(struct ir3_sched_ctx *ctx, struct ir3_instruction *instr)
+ {
+@@ -303,6 +308,7 @@ schedule(struct ir3_sched_ctx *ctx, struct ir3_instruction *instr)
+       }
+    }
+ 
++   ctx->live += live_effect(instr);
+    instr->flags |= IR3_INSTR_MARK;
+ 
+    di(instr, "schedule");
+@@ -919,6 +925,15 @@ choose_instr(struct ir3_sched_ctx *ctx, struct ir3_sched_notes *notes)
+    if (chosen)
+       return chosen->instr;
+ 
++   /* Fewer registers let more waves run at once. Past 8 vec4, vertex and
++    * compute shaders free registers first, even where that means a wait.
++    */
++   if (ctx->live >= 8 * 4 && ctx->block->shader->type != MESA_SHADER_FRAGMENT) {
++      chosen = choose_instr_dec(ctx, notes, false);
++      if (chosen)
++         return chosen->instr;
++   }
++
+    chosen = choose_instr_dec(ctx, notes, true);
+    if (chosen)
+       return chosen->instr;
+@@ -1172,6 +1187,7 @@ sched_block(struct ir3_sched_ctx *ctx, struct ir3_block *block)
+    /* addr/pred writes are per-block: */
+    ctx->addr0 = NULL;
+    ctx->addr1 = NULL;
++   ctx->live = 0;
+    ctx->sy_delay = 0;
+    ctx->ss_delay = 0;
+    ctx->sy_index = ctx->first_outstanding_sy_index = 0;
