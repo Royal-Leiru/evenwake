@@ -400,7 +400,7 @@
     X(DM_VK_PREWARM_FILE,        VKS_AT_USE, restart, pso, "", 0, "=<file>: the prewarm list's path; default <DM_VK_PCACHE file>.keys, else $DM_TEMP/vk_pipelines-<driver>.keys...") \
     X(DM_VK_PREWARM_HEAVY_MS,    1000, restart, pso, "", 0, "=<ms>: a prewarm thread holds its next compile while any pipeline build in the process has run this long, or...") \
     X(DM_VK_PREWARM_KEEP,        16384, live, pso, "", 0, "=<n>: the prewarm list keeps at most the newest n records when written; the oldest loaded keys (ones no...") \
-    X(DM_VK_PREWARM_MAX,         8192, restart, pso, "", 0, "=<n>: the prewarm threads make at most n pipelines of the list") \
+    X(DM_VK_PREWARM_MAX,         16384, restart, pso, "", 0, "=<n>: the prewarm threads make at most n pipelines of the list") \
     X(DM_VK_PREWARM_MEM_MB,      2048, restart, pso, "", 0, "=<MiB>: every prewarm thread but the first waits while the phone's MemAvailable is under this: compiles take...") \
     X(DM_VK_PREWARM_OVERLAP,     0, restart, pso, "", 0, "1: every background pipeline compile (prewarm, asynchronous, optimizer) runs on its own, ungated, each...") \
     X(DM_VK_PREWARM_SEED,        1, restart, pso, "", 0, "0: leaves the profile's seed list (dm/games/<id>/vk_prewarm.bin, compiled into the host) out of the prewarm...") \
@@ -427,7 +427,7 @@
     X(DM_VK_RAM_BUDGET_PLACED,   1, live, tex, "", 0, "0: the RAM saver's total leaves out the placed pools, as before 2026-12-11...") \
     X(DM_VK_RAM_SAVER,           0, live, mem, "", 0, "1 targets 70% of MemTotal for the process (DM_VK_RAM_BUDGET_MB overrides) with one background compile in play. 2 (Strong) targets 63% and adds softest textures, pools from 64 MiB placed by parts, the prewarm pick at 40% of sessions and Ocarina of Time plant and model detail distances.") \
     X(DM_VK_RAM_SAVER_KEEP_FRAMES, VKS_AT_USE, live, mem, "", 0, "=<frames>: RAM saver protects images used within this window. Default 300, minimum 9.") \
-    X(DM_VK_PREWARM_PICK,        1, restart, pso, "", 0, "0 / 1: the prewarm pick (recipes by sessions, build time, heavy shaders); 0 prewarms every recipe. Default 1.") \
+    X(DM_VK_PREWARM_PICK,        0, restart, pso, "", 0, "0 / 1: the prewarm pick (recipes by sessions, build time, heavy shaders); 0 prewarms every recipe. Default 0, 1 with DM_VK_RAM_SAVER=2.") \
     X(DM_VK_RAM_SAVER_PREWARM_MS, 50, restart, pso, "", 0, "=<ms>: the prewarm pick (DM_VK_PREWARM_PICK) takes recipes whose measured peak build time reaches this threshold.") \
     X(DM_VK_RAM_SAVER_PREWARM_PCT, 12, restart, pso, "", 0, "=<percent>: the prewarm pick (DM_VK_PREWARM_PICK) takes recipes used in at least this share of the highest session count, rounded down to a minimum of one session.") \
     X(DM_VK_RANGE_WATCH,         VKS_AT_USE, live, draw, "", 0, "=<hex addr>[+<hex bytes>]: finds who writes those guest bytes whatever the path (a storage binding, a store...") \

@@ -56,6 +56,8 @@ static inline uint64_t vklr_room_target(uint64_t total, uint64_t room, uint64_t 
 static inline int vklr_half_map(int saver, int gpu_depth, uint32_t w, uint32_t h, uint32_t levels, uint32_t layers, uint32_t samples) {
     return vklr_strong(saver) && gpu_depth && w >= VKLR_STRONG_HALF_MIN && h >= VKLR_STRONG_HALF_MIN && !(w & 1) && !(h & 1) && levels == 1 && layers == 1 && samples == 1;
 }
+// The prewarm pick's default: every recipe is made in the boot hold, but on a phone short of RAM (Strong) only the often used, slow and heavy ones
+static inline int vklr_prewarm_pick(int saver) { return vklr_strong(saver); }
 static inline int vklr_prewarm_pct(int saver) { return vklr_strong(saver) ? VKLR_STRONG_PREWARM_PCT : 12; }
 // The size from which pools are placed by parts: the profile's key where it applies (profile_mb, 0 = none), Strong's, the smaller when both; 0 = the host's default
 static inline int vklr_place_part_mb(int profile_mb, int saver) {

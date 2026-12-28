@@ -1611,7 +1611,7 @@ __attribute__((visibility("default"))) int nxhost_pso_libs_progress(void) {
 // even reads the cache for them. With the driver's pipeline cache warm each costs 1-4 ms on a background core; with it cold (a new driver) each is a compile, still off the
 // frame path. A key names shaders by their library key and the state bytes (vka_gkey), not driver code, so one list serves every driver and survives a shader library
 // change (a shader that is no longer in the library drops its records). Records whose shaders are missing are dropped at the next save; the list keeps at most
-// DM_VK_PREWARM_KEEP records (default 16384), and a run makes at most DM_VK_PREWARM_MAX of them (default 8192): about 1 KB of host memory each, plus the driver's pipeline
+// DM_VK_PREWARM_KEEP records (default 16384), and a run makes at most DM_VK_PREWARM_MAX of them (default 16384): about 1 KB of host memory each, plus the driver's pipeline
 // inst[0] / inst[1]: an instanced run's pipeline (vka_draw.c): its vertex / pixel shader is the variant of key[0] / key[1] for the uniform block in slot inst - 1 of the shader's
 // own binding range (binding stage * DMSH_VK_STAGE_BINDINGS + slot; 0: the shader itself).
 // Older lists have zeros there; an older build reading a newer list makes the plain pipeline of such a record, which is harmless
@@ -2002,10 +2002,10 @@ static int pw_saver_heavy(const pwrec *r) {
     }
     return 0;
 }
-// DM_VK_PREWARM_PICK (restart, default 1): the prewarm pick (vka_pw_saver_keep) and its bookkeeping (built marks, saved with sessions 0). It came with RAM saver and is the
-// default since 2026-12-09: Ocarina, 4 pairs of 12-minute runs, image-making long frames 30 -> 13 and peak GPU memory 4.61 -> 4.28 GB, fps equal, while the saver's budget
+// DM_VK_PREWARM_PICK (restart, default 0; 1 with RAM saver Strong, vklr_prewarm_pick): the prewarm pick (vka_pw_saver_keep) and its bookkeeping (built marks, saved with sessions 0). It came with RAM saver and was the
+// default from 2026-12-09 to 2026-12-28 (a deferred recipe is a cache hit, yet 10-35 ms each in play: 30 at once stopped Hyrule Field for 459 ms): Ocarina, 4 pairs of 12-minute runs, image-making long frames 30 -> 13 and peak GPU memory 4.61 -> 4.28 GB, fps equal, while the saver's budget
 // never bound; 0 prewarms every recipe as before
-static int pw_pick_on(void) { return VKA_ENV("DM_VK_PREWARM_PICK", 1) != 0; }
+static int pw_pick_on(void) { return VKA_ENV("DM_VK_PREWARM_PICK", vklr_prewarm_pick(VKA_ENV("DM_VK_RAM_SAVER", 0))) != 0; }
 static size_t *g_pw_order;
 static uint32_t g_pw_mesh;
 static int pw_order(int saver) {
@@ -2490,7 +2490,7 @@ static void *pw_source_main(void *file) {
     vka_fp_host("vk-programs");
     pc_open();
     setpriority(PRIO_PROCESS, 0, 10);
-    unsigned max = (unsigned)VKA_ENV("DM_VK_PREWARM_MAX", 8192);
+    unsigned max = (unsigned)VKA_ENV("DM_VK_PREWARM_MAX", 16384);
     uint64_t reserve = (uint32_t)VKA_ENV("DM_VK_PREWARM_MEM_MB", 2048);
     // Snapshot the bounded plan so the denominator is the work selected for this run.
     struct { uint64_t vertex, fragment; } pairs[128] = {0};
@@ -2541,13 +2541,13 @@ static void pw_start(void) {
     g_prep_floor = VKA_ENV("DM_VK_PSO_PREP_MIN_AVAIL_MB", 1024);
     g_prep_guard = VKA_ENV("DM_VK_PSO_PREP_GUARD", 1);
     int nt = VKA_ENV("DM_VK_PREWARM", V.qcom_old ? 0 : 4);
-    uint32_t max = (uint32_t)VKA_ENV("DM_VK_PREWARM_MAX", 8192);
+    uint32_t max = (uint32_t)VKA_ENV("DM_VK_PREWARM_MAX", 16384);
     g_pw_target = g_pw_load_n < max ? g_pw_load_n : max;
     if (nt > 0 && max && !g_pw_load_n) pw_source_start();
     else atomic_store(&g_source_progress, -1);
     int mesh_hold = g_pred_on && V.memu && max && VKA_ENV("DM_VK_PREPARE", 1);
     if (nt <= 0 || (!g_pw_target && !mesh_hold)) { atomic_store(&g_prepare_state, -1); if (g_pw_load_n) VLOGQ(pso, "prewarm: off (%s): %u keys not made ahead", getenv("DM_VK_PREWARM") ? "DM_VK_PREWARM=0" : "default on Qualcomm's driver before 512.800; DM_VK_PREWARM=4 on", g_pw_load_n); return; }
-    int saver = pw_pick_on();   // (DM_VK_PREWARM_PICK, default the saver)
+    int saver = pw_pick_on();   // (DM_VK_PREWARM_PICK)
     if (saver) heavy_load();   // select with the shaders earlier runs found long on this driver
     if (g_pw_target && !pw_order(saver)) { atomic_store(&g_prepare_state, -3); return; }
     // With the boot hold, as many threads as its slots (DM_VK_PREPARE_SLOTS); once play starts, the gate's play cap applies. Without the hold, at most 4 threads.
