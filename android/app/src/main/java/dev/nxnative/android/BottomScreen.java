@@ -295,7 +295,7 @@ final class BottomScreen extends View {
         tmp.set(r.centerX() - u(20), r.top + u(10), r.centerX() + u(20), r.top + u(36)); round(c, tmp, 5, 0xFFD9D4CB); text(c, "ZR", tmp.centerX(), tmp.bottom - u(5), 21, 0xFF26221C, Paint.Align.CENTER);
         int n = status[S_ITEM_COUNT]; boolean counted = n >= 0;
         if (itemIcon != null) image(c, itemIcon, r.centerX(), r.top + u(counted ? 70 : 84), u(counted ? 64 : 82)); else text(c, "\u2013", r.centerX(), r.top + u(92), 34, DIM, Paint.Align.CENTER);
-        if (counted) text(c, String.format(java.util.Locale.ROOT, "%02d", n), r.centerX(), r.bottom - u(13), 27, n > 0 ? TEXT : RED, Paint.Align.CENTER);
+        if (counted) text(c, Integer.toString(n), r.centerX(), r.bottom - u(13), 27, n > 0 ? TEXT : RED, Paint.Align.CENTER);
         r = card[1]; label(c, R.string.bottom_skulltulas, r);
         if (tokenIcon != null) image(c, tokenIcon, r.centerX(), r.top + u(86), u(54));
         text(c, status[S_TOKENS] < 0 ? "\u2013" : status[S_TOKENS] + "/" + ALL_TOKENS, r.centerX(), r.bottom - u(13), 25, GREEN, Paint.Align.CENTER);

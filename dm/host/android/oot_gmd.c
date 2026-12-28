@@ -66,3 +66,18 @@ int gd_rooms(const char *dungeon, int n, uint8_t *in) {
     }
     return 1;
 }
+
+void oot_gmd_dump(const char *out) {   // a developer's look (oot_probe.c, "oot dump"): every enum, number and text the save holds now, by key
+    static const struct { int table; uint32_t size; char kind; } T[] = {{T_ENUM, 0x38, 'e'}, {T_UINT, 0x28, 'u'}, {T_INT, 0x28, 'i'}, {T_BOOL, 0x18, 'b'}, {T_TEXT, 0x108, 't'}};
+    uint64_t base = (uint64_t)(uintptr_t)ws_main_base(), mgr, recs, map; uint32_t n, cap; FILE *f = fopen(out, "w"); if (!f) return;
+    for (unsigned k = 0; k < sizeof T / sizeof *T && ptr(base + MGR, &mgr); k++) {
+        const uint64_t t = mgr + (unsigned)T[k].table; if (!rd(t, &n, 4) || !ptr(t + 8, &recs) || !ptr(t + 0x10, &map) || !rd(t + 0x1c, &cap, 4) || cap > 1u << 20) continue;
+        for (uint32_t i = 0; i < cap; i++) {
+            uint32_t e[2], v; char s[64]; uint8_t b; if (!rd(map + 8ull * i, e, 8) || !e[0] || e[1] >= n) continue;
+            if (T[k].kind == 't') { if (gd_text(e[0], s, sizeof s) && s[0]) fprintf(f, "t %08x %s\n", e[0], s); }
+            else if (T[k].kind == 'b') { if (rd(recs + (uint64_t)e[1] * T[k].size + 0x16, &b, 1)) fprintf(f, "b %08x %d\n", e[0], b & 1); }
+            else if (rd(recs + (uint64_t)e[1] * T[k].size + 0x1c, &v, 4)) fprintf(f, "%c %08x %08x\n", T[k].kind, e[0], v);
+        }
+    }
+    fclose(f);
+}

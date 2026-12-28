@@ -6,7 +6,7 @@
 // A field has one picture, UI/CustomTex/Map/Field/<area>_<state>; the state is the one the game opened for its own minimap (Mini_<area>_<state>).
 // A dungeon has a picture a floor, UI/CustomTex/Map/Dungeon/<dungeon>_<floor>[_Lv<water>][_State<nn>]_Main, and <dungeon>_<floor>[_State<nn>]_Alpha at half its size, which says whose ground each point is:
 // 255 - room in both channels, the second one for the neighbour where two rooms meet, 0 for none; ..._Grad, as large, is bright at the doors: so far a room that has been found shows of the next one. A room the player has not been in is not drawn; with the dungeon's map in hand its shape is,
-// dark. MapParam holds the heights the floors begin at and the ways out. Scenes without a picture (Ganon's Castle's inside, the Training Ground) have no map here either.
+// dark. A place can lie inside another's scene (the ranch and the lake in Hyrule Field): LocationArea names those, and the scene's LocationArea actors are the ground they cover. MapParam holds the heights the floors begin at and the ways out. Scenes without a picture (Ganon's Castle's inside, the Training Ground) have no map here either.
 #include "hle.h"
 #include "dm.h"
 #include <math.h>
@@ -26,7 +26,7 @@ static float num(bnode x) { float f; memcpy(&f, &x.v, 4); return x.t == 0xd2 ? f
 static const char *str(const byml *b, bnode x) { return x.t == 0xa0 ? table(b, b->strs, x.v) : ""; }
 static void copy(char *to, size_t n, const char *s) { snprintf(to, n, "%s", s); }
 
-enum { MOST = 96, FLOORS = 8, ROOMS = 64, EXITS = 24, OPENED = 128 };
+enum { MOST = 96, FLOORS = 8, ROOMS = 64, EXITS = 24, OPENED = 128, ZONES = 48, ZONE_PTS = 64 };
 struct exit { float at[3], turn; int floor; };
 struct area {
     char scene[40], place[32], tex[40];   // the scene; its place's name (LocationMsg); its picture without the state, "" for none
@@ -34,6 +34,8 @@ struct area {
 };
 static struct area g_area[MOST];
 static int g_areas = -1;
+struct zone { char scene[40]; int area; uint32_t flag; uint8_t neg, n; float at[ZONE_PTS][2], round; };   // a place inside a scene: a convex piece of ground (x, z), or round about at[0]; not while the flag is known to forbid it (the lake's, its first visit, is an expression the reader does not know: it counts as met)
+static struct zone g_zone[ZONES]; static int g_zones;
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static char g_opened[OPENED][56]; static int g_open_n;   // the map pictures the game opened, each once, the newest last
 static struct { int area, floor, map; uint8_t in[ROOMS]; int rooms, known; float at[3]; char tex[FLOORS][56], mask[FLOORS][56]; } g_now = {.area = -1};
@@ -60,9 +62,10 @@ static void pictures(const byml *cb, bnode caps, const byml *mb, bnode menu) {
 }
 static void ways_out(const byml *b, bnode list, struct area *a, int floor) {
     for (uint32_t i = 0; i < count(b, list) && a->exits < EXITS; i++) {
-        bnode x = item(b, list, i, NULL), p = get(b, x, "Trans"); if (get(b, x, "IsVisible").v != 1 || !str(b, get(b, x, "Location"))[0] || count(b, p) != 3) continue;   // one without a name (a grotto, the Lost Woods' paths) the game shows only once it is found
+        bnode x = item(b, list, i, NULL), p = get(b, x, "Trans"); if (get(b, x, "IsVisible").v != 1 || get(b, x, "IconType").v || !str(b, get(b, x, "Location"))[0] || count(b, p) != 3) continue;   // a dungeon's door (type 1) and one without a name (a grotto, the Lost Woods' paths) the game shows only once it is found
         struct exit *e = &a->out[a->exits++]; for (uint32_t k = 0; k < 3; k++) e->at[k] = num(item(b, p, k, NULL));
-        e->turn = num(get(b, x, "IconRotate")); e->floor = floor;
+        e->turn = -num(get(b, x, "IconRotate"));   // counted against the clock
+        e->floor = floor;
     }
 }
 static void params(const byml *b, bnode root) {
@@ -73,6 +76,63 @@ static void params(const byml *b, bnode root) {
         for (int k = 0; k < a->floors; k++) { bnode f = item(b, fl, (uint32_t)k, NULL); a->from[k] = num(get(b, f, "TransY")); ways_out(b, get(b, f, "EntranceAnchor"), a, k); }
     }
 }
+static void turned(const float r[3], const float v[3], const float t[3], float out[3]) {   // angles about X, Y and Z, in that order
+    const float cx = cosf(r[0]), sx = sinf(r[0]), cy = cosf(r[1]), sy = sinf(r[1]), cz = cosf(r[2]), sz = sinf(r[2]);
+    out[0] = cz * cy * v[0] + (cz * sy * sx - sz * cx) * v[1] + (cz * sy * cx + sz * sx) * v[2] + t[0];
+    out[1] = sz * cy * v[0] + (sz * sy * sx + cz * cx) * v[1] + (sz * sy * cx - cz * sx) * v[2] + t[1];
+    out[2] = -sy * v[0] + cy * sx * v[1] + cy * cx * v[2] + t[2];
+}
+static void xyz(const byml *b, bnode x, float v[3]) { static const char *const K[] = {"X", "Y", "Z"}; for (uint32_t i = 0; i < 3; i++) v[i] = num(x.t == 0xc0 ? item(b, x, i, NULL) : get(b, x, K[i])); }
+static void own_shape(const char *actor, const float rot[3], const float at[3], const struct zone *z) {   // an area whose actor has a shape of its own (the ranch's): its convex pieces
+    char f[128], head[96]; size_t n; snprintf(f, sizeof f, "content:/Pack/Actor/%s.pack.zs", actor); const int hl = snprintf(head, sizeof head, "Phive/ShapeParam/%s_", actor);
+    uint8_t *p = dm_fs_zs(f, &n), *shape = NULL; if (!p || n < 0x28 || memcmp(p, "SARC", 4)) { free(p); return; }
+    uint32_t hs = p[4] | p[5] << 8, data, nf; memcpy(&data, p + 12, 4); nf = (uint64_t)hs + 12 <= n ? p[hs + 6] | p[hs + 7] << 8 : 0; const uint64_t nodes = hs + 12ull, names = nodes + 16ull * nf + 8;
+    size_t sn = 0;
+    for (uint32_t i = 0; i < nf && names < n && !shape; i++) {
+        uint32_t e[4]; memcpy(e, p + nodes + 16ull * i, 16); const uint64_t nm = names + 4ull * (e[1] & 0xffffff);
+        if (nm + (unsigned)hl < n && !memcmp(p + nm, head, (size_t)hl) && e[3] > e[2] && (uint64_t)data + e[3] <= n && (shape = malloc(e[3] - e[2]))) { sn = e[3] - e[2]; memcpy(shape, p + data + e[2], sn); }
+    }
+    byml b; bnode r = {0}, list = {0}; if (byml_open(&b, shape, sn, &r)) list = get(&b, r, "Polytope");
+    for (uint32_t i = 0; i < count(&b, list) && g_zones < ZONES; i++) {
+        bnode q = item(&b, list, i, NULL), vs = get(&b, q, "Vertices"); float qr[3], qt[3], v[3], w[3]; xyz(&b, get(&b, q, "OffsetRotation"), qr); xyz(&b, get(&b, q, "OffsetTranslation"), qt); for (int k = 0; k < 3; k++) qr[k] *= (float)M_PI / 180;
+        struct zone *o = &g_zone[g_zones]; *o = *z; o->n = 0; o->round = 0;
+        if (count(&b, vs) > ZONE_PTS) { LOG("[RED] oot bottom: %s: a piece of %u points left out", actor, count(&b, vs)); continue; }
+        for (uint32_t k = 0; k < count(&b, vs); k++) { xyz(&b, item(&b, vs, k, NULL), v); turned(qr, v, qt, w); turned(rot, w, at, v); o->at[o->n][0] = v[0]; o->at[o->n++][1] = v[2]; }
+        if (o->n > 2) g_zones++;
+    }
+    free(shape); free(p);
+}
+static void zones_of(const char *scene) {   // the places inside a scene, from its LocationArea actors; the unit shape reaches from -1 to 1
+    char dir[40], f[160]; size_t n; copy(dir, sizeof dir, scene); char *u = strstr(dir, "_Child"); if (!u) u = strstr(dir, "_Adult"); const char *who = u ? scene + (u - dir) : ""; if (u) *u = 0;
+    snprintf(f, sizeof f, "content:/Banc/%s/%s_Static.bcett.byml.zs", dir, scene); byml b; bnode r; uint8_t *p = dm_fs_zs(f, &n); if (!byml_open(&b, p, n, &r)) { free(p); return; }
+    bnode list = get(&b, r, "Actors");
+    for (uint32_t i = 0; i < count(&b, list) && g_zones < ZONES; i++) {
+        bnode x = item(&b, list, i, NULL), dyn, sh, pres; const char *g = str(&b, get(&b, x, "Gyaml")); if (strncmp(g, "LocationArea", 12)) continue;
+        dyn = get(&b, x, "Dynamic"); char name[48]; snprintf(name, sizeof name, "%s%.6s", str(&b, get(&b, dyn, "Location")), who);
+        struct zone z = {0}; for (z.area = 0; z.area < g_areas && strcmp(g_area[z.area].scene, name); z.area++) { }
+        if (z.area == g_areas || !strcmp(name, scene) || !g_area[z.area].tex[0]) continue;   // the scene's own, or a place without a map (the Temple of Time)
+        copy(z.scene, sizeof z.scene, scene); pres = get(&b, x, "Presence"); const char *flag = str(&b, get(&b, pres, "FlagName")); if (*flag) z.flag = gd_hash(flag); z.neg = get(&b, pres, "IsNegation").v == 1;
+        float rot[3], at[3], size[3] = {1, 1, 1}; xyz(&b, get(&b, x, "Rotate"), rot); xyz(&b, get(&b, x, "Translate"), at); bnode sc = get(&b, x, "Scale"); if (count(&b, sc) == 3) xyz(&b, sc, size);
+        if (g[12]) { own_shape(g, rot, at, &z); continue; }
+        sh = get(&b, dyn, "RigidBodyShapeType"); const int kind = sh.t == 0xd1 ? (int)sh.v : 1;   // 1 a box, 3 a cylinder
+        if (kind == 3) { z.n = 1; z.at[0][0] = at[0]; z.at[0][1] = at[2]; z.round = size[0]; }
+        else if (kind == 1) for (int k = 0; k < 4; k++) { const float v[3] = {k & 1 ? size[0] : -size[0], 0, k & 2 ? size[2] : -size[2]}; float w[3]; turned(rot, v, at, w); z.at[z.n][0] = w[0]; z.at[z.n++][1] = w[2]; }
+        else { LOG("[RED] oot bottom: %s: an area of shape %d is not known", name, kind); continue; }
+        g_zone[g_zones++] = z;
+    }
+    free(p);
+}
+static int within(const struct zone *z, float x, float y) {   // no gap of half a turn or more between the directions to its points
+    if (z->round > 0) return hypotf(x - z->at[0][0], y - z->at[0][1]) <= z->round;
+    float a[ZONE_PTS], gap; int n = z->n; for (int i = 0; i < n; i++) { float t = atan2f(z->at[i][1] - y, z->at[i][0] - x); int k = i; for (; k && a[k - 1] > t; k--) a[k] = a[k - 1]; a[k] = t; }
+    if (n < 3) return 0;
+    gap = a[0] + 2 * (float)M_PI - a[n - 1]; for (int i = 1; i < n; i++) gap = fmaxf(gap, a[i] - a[i - 1]);
+    return gap <= (float)M_PI;
+}
+static int place_in(int k, const float at[3]) {   // the scene's area, or the one inside it the player stands in
+    for (int i = 0; i < g_zones; i++) if (!strcmp(g_zone[i].scene, g_area[k].scene) && within(&g_zone[i], at[0], at[2]) && (!g_zone[i].flag || gd_bool(g_zone[i].flag) != g_zone[i].neg)) return g_zone[i].area;
+    return k;
+}
 static void areas(void) {   // g_mu held
     if (g_areas >= 0) return;
     g_areas = 0; size_t cn, mn, pn; byml cb, mb, pb; bnode cr, mr, pr;
@@ -81,7 +141,10 @@ static void areas(void) {   // g_mu held
     if (byml_open(&cb, c, cn, &cr) && byml_open(&mb, m, mn, &mr)) pictures(&cb, get(&cb, cr, "MapCaptureParamArray"), &mb, get(&mb, mr, "MapMenuParamArray"));
     if (byml_open(&pb, p, pn, &pr)) params(&pb, pr);
     free(c); free(m); free(p);
-    LOGQ(misc, "oot bottom: %d scenes", g_areas);
+    size_t ln; byml lb; bnode lr; uint8_t *l = dm_fs_zs("content:/Banc/BancBasedResource/LocationArea.byml.zs", &ln);
+    if (byml_open(&lb, l, ln, &lr)) for (uint32_t i = 0; i < count(&lb, lr); i++) { const char *s; bnode x = item(&lb, lr, i, &s); if (count(&lb, get(&lb, x, "LargeZone")) && count(&lb, get(&lb, x, "Zone"))) zones_of(s); }   // a large place with others in it
+    free(l);
+    LOGQ(misc, "oot bottom: %d scenes, %d pieces of places inside another", g_areas, g_zones);
 }
 
 void oot_map_opened(const char *path) {   // any thread: a file of the game
@@ -89,6 +152,7 @@ void oot_map_opened(const char *path) {   // any thread: a file of the game
     m += 15; if (!strncmp(m, "Field/Mini_", 11)) m += 11; else if (!strncmp(m, "Dungeon/", 8)) m += 8; else return;
     char n[56]; const char *e = strchr(m, '.'); size_t l = e ? (size_t)(e - m) : 0; if (!l || l >= sizeof n) return;
     memcpy(n, m, l); n[l] = 0;
+    LOGQ(misc, "oot bottom: opened %s", n);
     pthread_mutex_lock(&g_mu);
     int i = 0; while (i < g_open_n && strcmp(g_opened[i], n)) i++;
     if (i == g_open_n && g_open_n == OPENED) i = 0;
@@ -107,7 +171,7 @@ void oot_map_update(struct oot_map_state *s) {   // the reading thread, before e
     if (!gd_text(0x1d6189dau, scene, sizeof scene) || !gd_vec(0x960ad56au, at)) return;   // the scene the save stands in; Player_Pos_For_Map: inside a house or a grotto, its entrance
     pthread_mutex_lock(&g_mu); areas();
     int k = 0; while (k < g_areas && strcmp(g_area[k].scene, scene)) k++;
-    if (k == g_areas) k = -1;
+    k = k == g_areas ? -1 : place_in(k, at);
     const struct area *a = k >= 0 ? &g_area[k] : NULL; int floor = 0, map = 0, known = 0, rooms = 0; uint8_t in[ROOMS] = {0}; char tex[FLOORS][56] = {{0}}, mask[FLOORS][56] = {{0}}, head[56];
     if (a && a->tex[0] && a->dungeon) {
         for (int i = 0; i < a->floors; i++) { floor_name(a, i, head, sizeof head); const char *t = newest(head, "_Main"); if (t) copy(tex[i], sizeof tex[i], t); t = newest(head, "_Alpha"); if (t) copy(mask[i], sizeof mask[i], t); if (at[1] + 0.5f >= a->from[i]) floor = i; }
@@ -220,7 +284,7 @@ void oot_map_check(void) {
             for (size_t k = 0; empty && k < (size_t)w * (size_t)h; k++) left += empty[k] >> 24 ? 1 : 0;
             int mw = 0, mh = 0; uint32_t *mask = full ? beside(head, "", "_Alpha", &mw, &mh) : NULL;
             for (int k = 0; mask && k < count_ && k < ROOMS; k++) {
-                bnode x = item(&b, rooms, (uint32_t)k, NULL), c = get(&b, x, "CenterTrans"), fl = get(&b, x, "Floor"); int here = 0; for (uint32_t j = 0; j < count(&b, fl); j++) if ((int)num(item(&b, fl, j, NULL)) == f) here = 1;
+                bnode x = item(&b, rooms, (uint32_t)k, NULL), c = get(&b, x, "CenterTrans"), fl = get(&b, x, "Floor"); int here = 0; for (uint32_t j = 0; j < count(&b, fl); j++) if ((int)num(item(&b, fl, j, NULL)) == a->first + f) here = 1;
                 if (!here || count(&b, c) != 3) continue;
                 float u = 0.5f + (num(item(&b, c, 0, NULL)) - a->x) / a->h, v = 0.5f + (num(item(&b, c, 2, NULL)) - a->z) / (a->h * OOT_MAP_SHAPE); of++;
                 int ok = 0, got = 0; const int cx = (int)(u * (float)mw), cy = (int)(v * (float)mh);

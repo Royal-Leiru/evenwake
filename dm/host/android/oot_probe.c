@@ -72,11 +72,13 @@ static void xref(uint64_t base, const char *s) {   // the string's places, then 
 }
 
 void oot_map_check(void);   // oot_map.c
+void oot_gmd_dump(const char *out);   // oot_gmd.c
 int oot_probe_ctl(char *line) {   // hle_hid.c, the control file's thread
     const char *e = getenv("DM_OOT_BOTTOM_PROBE"); if (!e || *e != '1' || strncmp(line, "oot ", 4)) return 0;
     char *save, *w = strtok_r(line + 4, " ", &save), *a = strtok_r(NULL, " ", &save), *b = strtok_r(NULL, " ", &save), *c = strtok_r(NULL, " ", &save);
     if (w && !strcmp(w, "ls") && a) { dm_fs_names(a, b ? atoi(b) : 400); LOG("oot probe: names done"); return 1; }
     if (w && !strcmp(w, "maps")) { oot_map_check(); return 1; }
+    if (w && !strcmp(w, "dump") && a) { oot_gmd_dump(a); LOG("oot probe: dumped"); return 1; }
     if (w && !strcmp(w, "where")) {
         uint64_t base = (uint64_t)(uintptr_t)ws_main_base(), mgr = 0; plat_mem_read(base + 0x4e842a8, &mgr, 8); LOG("oot probe: main %#llx, game data %#llx", (unsigned long long)base, (unsigned long long)mgr); return 1;
     }

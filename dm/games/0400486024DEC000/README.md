@@ -356,6 +356,20 @@ For a run past the opening, copy the committed save folder to the new run's `DM_
 
 In the warmed Kokiri Forest view on an Odin 3 with Qualcomm 891.14, four alternating 112-frame samples on the compute-mesh integration build gave 30.29/33.36/30.30/33.39 FPS (full/lower/full/lower). The median GPU times were 31.23/28.77/31.23/28.76 ms. The scene was 960x540 with 1280x720 output through SGSR1 and frame generation off. Foliage density changes visibly. The screenshots retained fog, particles and the characters in the sampled view. The native path on another driver and broader areas remain to be measured.
 
+## Game data
+
+What the bottom screen (`dm/host/android/oot_bottom.c`, `oot_map.c`, `oot_quest.c`) reads from the running game, version 1.1.1. It only reads, and every picture and text comes from the player's own game files while the game runs.
+
+- **Where the values are.** The manager (`gmd::GameDataMgr`) is at `[main+0x4e842a8]` and holds a table for each type (`oot_gmd.c`). A value's key is the MurmurHash3 (32 bits, seed 0) of its name. An enum's value is the hash of the value's name.
+- **Names used:** `PlayerStatus.Life`, `.MaxLife`, `.MP`, `.MPMax`, `.CurrentRupee`; `PouchData.<item>.StockNum`; `PlayerStatus.AssignableItem.Adult` or `.Child` for ZR, by `Sequence_IsChildhood`; `BottleInfo.Bottle<n>.BottleItem`; `DungeonInfo.<dungeon>.IsGetMap`.
+- **Keys whose names are not known:** `1d6189da` the scene (empty at the title and between loads), `960ad56a` the position for the map (inside a house, its entrance), `874c7ed4` the quest chosen in the log, `e677966e` the visited rooms by dungeon, each room's flag being its member `ed5a77bc`, `05b159d1` (a member of `DungeonInfo.<dungeon>`) the visited floors, one bit each from the lowest up.
+- **Maps.** `MapMenuInfo` gives each scene its picture and place name; `MapCaptureInfo`, in the same order, the point the picture is centred on and the width of ground it shows; `MapParam` the floors' heights, the rooms and the ways out. `IconRotate` counts against the clock. The game's map shows only the ways out with a name and `IconType` 0; dungeon doors and grottos are left out here too.
+- **Places inside a scene.** Lon Lon Ranch and Lake Hylia are part of the `HyruleField_*` scenes. `LocationArea` lists such places and the scene's `LocationArea*` actors are their ground: the lake a cylinder of 199, the ranch 16 convex pieces of its own shape and a box. `LonLonRanch_*` and `LakeHylia_*` are names of maps, not of scenes that can be loaded.
+- **Dungeon floors.** `<dungeon>_<floor>_Main` is the drawing, `_Alpha` says whose ground each point is (255 - room), `_Grad` how far a neighbouring room shows through a door, `_Back` the shape shown with the dungeon's map in hand. Some have a `_Lv<n>` (water) or `_State<nn>` part in their name: the one the game opened last is used, else the first.
+- **No picture in the game:** Gerudo Fortress as a child, Inside Ganon's Castle, the Gerudo Training Ground, the collapsing castle, the last battle, the bosses' own stages.
+- **Quests.** A quest is open when its step is none of `NotReady`, `Ready` and `Complete`. Two quests list places: the five sages (those not yet awakened) and the Great Fairies, where the game names one. That it is the first one not yet met, in the order of the texts, fits the one state seen and is not proven.
+- **Not drawn:** chests, doors, hearts and tokens on the map. Which of them the save counts as found has not been verified.
+
 ## Asterwake on Adreno 740
 
 ### Kokiri Forest's frame on Turnip (2026-12-23)

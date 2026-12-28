@@ -21,8 +21,10 @@ The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. 30+ fps in Hyru
 - **Plants follow the load.** They are drawn nearer only when a view is too heavy.
 - **Lighter defaults for the Adreno 740:** thinner grass, simpler shadows, fewer reflection updates, no occlusion counts.
 - **RAM saver on by default,** so Android is less likely to close the game when you press Home. It still can if other apps need the memory: save first.
-- **Bottom screen.** The Thor's lower screen shows the area's own map with your position, hearts, magic, rupees and item
-  counts, or an enlarged live part of the picture. Turned off, it shows the frame rate and other readings instead.
+- **Bottom screen.** The Thor's lower screen shows a large map of where you are, for the fields, towns and dungeons, with your
+  position, hearts, magic, rupees, the frame rate, the item on ZR and how many are left, Gold Skulltulas and Pieces of Heart.
+  A dungeon has a button for each floor, and rooms you have not been in stay dark. **Quests** lists what is still open in the
+  game's log, **Live** enlarges a part of the picture. Turned off, it shows the frame rate and other readings instead.
   **Apps** opens another app there, such as a video, while the game keeps running on top. Switch it on or off on the lower
   screen itself, in the in-game menu or in Settings. After using the other app, tap the game to give it the buttons back.
 - **Its own look:** soft gold and orange, with a melody in place of the star.
@@ -42,9 +44,9 @@ The heaviest forest view found ran at 29.6. Two short looks at Hyrule Field at n
 60 and frame generation off, ran at 31 to 34, with dips to about 23 (1 % low). **Castle Town and the dungeons have not
 been measured.** No other device has been tested.
 
-The bottom screen costs nothing measurable: beside Saria, with the limit at 60 and frame generation off, the game ran at 31.8 fps with
-the map, 31.7 with the live picture and 31.8 with it off (two runs of about 12 s each). The area maps were checked in Kokiri Forest and Hyrule Field only;
-in dungeons it is meant to show the game's own minimap, enlarged, which has not been tried. The picture is softer than on a Switch 2: 442 to 540 lines, scaled up. More in the
+The bottom screen costs nothing measurable: at Lon Lon Ranch, with the limit at 60 and frame generation off, the game ran at 33.2 and
+32.6 fps with the map and at 32.8 and 32.2 with it off (24 s each, in turn). It has no map where the game has none: Inside Ganon's
+Castle, the Gerudo Training Ground, the bosses' own stages. Chests and other finds are not marked on it. The picture is softer than on a Switch 2: 442 to 540 lines, scaled up. More in the
 [game notes](dm/games/0400486024DEC000/README.md).
 
 ## Install
