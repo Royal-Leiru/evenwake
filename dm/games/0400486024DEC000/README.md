@@ -460,6 +460,10 @@ Since then the profile holds the game at 30 fps there (`fps_cap 30`), for even p
 
 - **Occlusion counts only where they pay** (`DM_VK_OQ_AUTO`, bundled driver with query waits batched): 8 frames in every 120 are counted as a probe. Counting stays on while the GPU leaves out at least 38 % of the tested blocks, and goes off below 35 % or with fewer than 250 blocks a frame. It is on in Hyrule Field and at Lon Lon Ranch, off in Kakariko and at Zora River.
 - Lon Lon Ranch, counts by themselves against `DM_VK_OCCLUSION=0`: 29.2 against 27.5 fps, GPU 32.3 against 34.8 ms. Three light or undecided spots were even.
+- **Fewer registers** (`fewer-registers.patch` in the bundled driver): the numbers above are from before it. In Hyrule Field, old and new driver in turn, two runs each: 27.6 and 27.7 against 29.7 and 29.8 fps, GPU 34.0 against 31.2 ms, the picture the same. Kakariko and Zora River did not change.
+  - The probe-grid vertex shaders hold 38 to 41 of their values at once, in one block of 1,000 to 2,150 instructions, only through the order the compiler puts them in. That takes 48 registers and leaves few copies running at once.
+  - Limits of 4 and 8 registers gave the same time, and including pixel shaders gained nothing.
+  - More memory reads under way at once (64 instead of 8) took 56 ms instead of 30, four at once 30.6. An order picked for the fewest waits took 42 ms.
 - **Cheaper counts**: a draw under a render condition begins no query, its report is taken from the condition (`DM_VK_OQ_COND`), and the bundled driver copies results a slot apart in one block (`oq-copy.patch`).
 - The rest of the gain, and all of it where the counts are off, comes from the raw-load changes (`DM_VK_RAWLOAD_ONE`, `DM_VK_RAWLOAD_RUNS`).
 - The slowest 1 % of frames did not improve reliably: 22 to 26 fps in Hyrule Field and 26 to 29 at Zora River from run to run.
