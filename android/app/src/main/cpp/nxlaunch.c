@@ -748,8 +748,9 @@ JNIEXPORT jstring JNICALL Java_dev_nxnative_android_Native_prepareStatus(JNIEnv 
 #pragma weak nxhost_bottom_map
 #pragma weak nxhost_bottom_icon
 #pragma weak nxhost_bottom_exits
+#pragma weak nxhost_bottom_marks
 #pragma weak nxhost_bottom_text
-int nxhost_bottom_status(int *out, int n), nxhost_bottom_exits(int floor, int *out, int most);
+int nxhost_bottom_status(int *out, int n), nxhost_bottom_exits(int floor, int *out, int most), nxhost_bottom_marks(int floor, int *out, int most);
 uint32_t *nxhost_bottom_map(int floor, int *w, int *h), *nxhost_bottom_icon(int which, int *w, int *h);   // ARGB, the caller frees it
 char *nxhost_bottom_text(int what);                                                                       // UTF-8, the caller frees it
 JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_bottomStatus(JNIEnv *env, jclass cls, jintArray out) {
@@ -771,6 +772,11 @@ JNIEXPORT jintArray JNICALL Java_dev_nxnative_android_Native_bottomIcon(JNIEnv *
 JNIEXPORT jintArray JNICALL Java_dev_nxnative_android_Native_bottomExits(JNIEnv *env, jclass cls, jint floor) {
     (void)cls; jint v[72]; int n = nxhost_bottom_exits ? nxhost_bottom_exits(floor, v, 24) : 0; jintArray a = (*env)->NewIntArray(env, 3 * n);
     if (a && n) (*env)->SetIntArrayRegion(env, a, 0, 3 * n, v);
+    return a;
+}
+JNIEXPORT jintArray JNICALL Java_dev_nxnative_android_Native_bottomMarks(JNIEnv *env, jclass cls, jint floor) {
+    (void)cls; jint v[5 * 64]; int n = nxhost_bottom_marks ? nxhost_bottom_marks(floor, v, 64) : 0; jintArray a = (*env)->NewIntArray(env, 5 * n);
+    if (a && n) (*env)->SetIntArrayRegion(env, a, 0, 5 * n, v);
     return a;
 }
 JNIEXPORT jbyteArray JNICALL Java_dev_nxnative_android_Native_bottomText(JNIEnv *env, jclass cls, jint what) {   // bytes: NewStringUTF takes another UTF-8

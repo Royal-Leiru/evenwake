@@ -43,6 +43,8 @@ final class BottomScreen extends View {
     static final int S_LIFE = 0, S_LIFE_MAX = 1, S_MAGIC = 2, S_MAGIC_MAX = 3, S_RUPEES = 4, S_ITEM = 5, S_ITEM_COUNT = 6, S_TOKENS = 7, S_PIECES = 8, S_U = 9, S_V = 10, S_YAW = 11, S_MAP = 12, S_MAP_SERIAL = 13, S_FLOOR = 14,
             S_FLOORS = 15, S_FLOOR_FIRST = 16, S_FLOOR_BEEN = 17, S_QUESTS = 18, S_N = 19;
     private static final int ALL_TOKENS = 100, PIECES_A_HEART = 4, TOKEN_ICON = 200, NO_MAP = 0, DUNGEON = 2;
+    /** Native.bottomMarks: five numbers each; the kinds that are not one of the game's icon numbers */
+    private static final int M_N = 5, M_BOSS = 0, M_CHEST = 100, M_LOCK = 101, M_BOSS_LOCK = 102, M_TOKEN = 103, M_HEART = 104, M_DUNGEON = 105, MARKS_EVERY = 5;
 
     private final SurfaceView game;
     private final Host host;
@@ -70,7 +72,7 @@ final class BottomScreen extends View {
     private boolean known;
     private volatile float fps, presented;
     private Bitmap area, itemIcon, tokenIcon;   // the map; the pictures of the item on ZR and of the token
-    private int[] exits = {};
+    private int[] exits = {}, marks = {};
     private String place = "";
     private String[] quests = {};
     private float questScroll, questHeight;
@@ -168,7 +170,8 @@ final class BottomScreen extends View {
         private final int[] now = new int[S_N];
         private int mapSerial, mapFloor = -2, questSerial, item = -2, floor = -1, scene = -1;   // what the pictures and texts on the screen were made for
         private Bitmap map, itemPicture, token;
-        private int[] ways = {};
+        private int[] ways = {}, signs = {};
+        private int turn;
         private float[] part = {0, 0, 1, 1};
         private String name = "";
         private String[] open = {};
@@ -187,16 +190,20 @@ final class BottomScreen extends View {
                     ways = map == null ? new int[0] : Native.bottomExits(at);
                     String was = name; name = words(1); if (!name.equals(was)) follow();
                 }
+                if (fresh || turn++ % MARKS_EVERY == 0) {   // once a second: a chest is opened, a shop met without another map
+                    int[] s = map == null ? new int[0] : Native.bottomMarks(at);
+                    if (!java.util.Arrays.equals(s, signs)) { signs = s; fresh = true; }
+                }
                 if (now[S_QUESTS] != questSerial) { questSerial = now[S_QUESTS]; String q = words(0); open = q.isEmpty() ? new String[0] : q.split("\n"); fresh = true; }
                 if (now[S_ITEM] != item) { item = now[S_ITEM]; itemPicture = icon(item); fresh = true; }
                 if (token == null) { token = icon(TOKEN_ICON); fresh = true; }
             }
-            Bitmap m = map, i = itemPicture, t = token; int[] v = now.clone(), w = ways; float[] d = part; String n = name; String[] q = open; boolean made = fresh;
+            Bitmap m = map, i = itemPicture, t = token; int[] v = now.clone(), w = ways, s = signs; float[] d = part; String n = name; String[] q = open; boolean made = fresh;
             ui.post(() -> {
                 boolean change = made || ok != known || !java.util.Arrays.equals(v, status);
                 known = ok;
                 System.arraycopy(v, 0, status, 0, S_N);
-                area = m; itemIcon = i; tokenIcon = t; exits = w; drawn = d; place = n; quests = q;
+                area = m; itemIcon = i; tokenIcon = t; exits = w; marks = s; drawn = d; place = n; quests = q;
                 if (ok && tabs.length == 3) { tabs = new int[] {MAP, QUESTS, LIVE, APPS, OFF}; tab = Math.max(MAP, Math.min(LIVE, prefs.getInt(key("tab"), MAP))); layoutTabs(); change = true; }
                 if (change) invalidate();
             });
@@ -362,19 +369,23 @@ final class BottomScreen extends View {
         tmp.set(x, y, x + w, y + h);
         c.drawBitmap(area, null, tmp, picture);
         for (int i = 0; i + 2 < exits.length; i += 3) exit(c, x + exits[i] / 10000f * w, y + exits[i + 1] / 10000f * h, exits[i + 2]);
+        int floor = look < 0 ? status[S_FLOOR] : look;
+        for (int i = 0; i + M_N <= marks.length; i += M_N) if (status[S_MAP] != DUNGEON || marks[i + 4] == floor) mark(c, marks[i], x + marks[i + 1] / 10000f * w, y + marks[i + 2] / 10000f * h, marks[i + 3] == 1);
         if (here && (look < 0 || look == status[S_FLOOR])) {
+            boolean off = status[S_MAP] == DUNGEON && area.getPixel(Math.min(area.getWidth() - 1, (int) (pu * area.getWidth())), Math.min(area.getHeight() - 1, (int) (pv * area.getHeight()))) >>> 24 < 40;   // a boss's room is not on the picture
             c.save();
             c.translate(x + pu * w, y + pv * h);
             c.rotate(status[S_YAW] / 10f);
             shape.reset(); shape.moveTo(0, -u(30)); shape.lineTo(u(21), u(24)); shape.lineTo(0, u(12)); shape.lineTo(-u(21), u(24)); shape.close();
-            paint.setStyle(Paint.Style.FILL); paint.setColor(GOLD); c.drawPath(shape, paint);
-            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(u(5)); paint.setColor(ON_GOLD); c.drawPath(shape, paint);
+            if (!off) { paint.setStyle(Paint.Style.FILL); paint.setColor(GOLD); c.drawPath(shape, paint); }
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(u(5)); paint.setColor(off ? GOLD : ON_GOLD); c.drawPath(shape, paint);
             c.restore();
         }
         if (status[S_MAP] == DUNGEON) for (int i = 0; i < status[S_FLOORS]; i++) {
             RectF r = floorRect(i); int f = status[S_FLOOR_FIRST] + i; boolean seen = i == (look < 0 ? status[S_FLOOR] : look), been = been(i);
             round(c, r, 10, seen ? GOLD : CARD); edge(c, r, 10, 2.5f, i == status[S_FLOOR] ? GOLD : LINE);
             text(c, f < 0 ? "B" + -f : f + 1 + "F", r.centerX(), r.centerY() + u(9), 25, seen ? ON_GOLD : been ? TEXT : 0x60C4B8A4, Paint.Align.CENTER);
+            for (int m = 0; m + M_N <= marks.length; m += M_N) if (marks[m] == M_BOSS && marks[m + 4] == i) boss(c, r.right + u(22), r.centerY(), u(15));
         }
     }
     private boolean been(int floor) { return floor == status[S_FLOOR] || (status[S_FLOOR_BEEN] >= 0 && (status[S_FLOOR_BEEN] >> floor & 1) != 0); }
@@ -388,6 +399,88 @@ final class BottomScreen extends View {
         paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(u(10)); paint.setColor(0xFFFFF0CC); c.drawPath(shape, paint);
         paint.setStrokeWidth(u(5)); paint.setColor(0xFF6A2F12); c.drawPath(shape, paint);
         c.restore();
+    }
+
+    /** Something the game marks on its own map, drawn with shapes of our own and the system's symbols; a tick for what is opened or taken */
+    private void mark(Canvas c, int kind, float x, float y, boolean done) {
+        float s = u(15);
+        switch (kind) {
+            case M_BOSS: boss(c, x, y, u(19)); return;
+            case M_CHEST:
+                tmp.set(x - s, y - s * .75f, x + s, y + s * .75f);
+                round(c, tmp, 5, done ? 0xFF8A6A4C : 0xFFE8842B); edge(c, tmp, 5, 3, ON_GOLD);
+                paint.setStrokeWidth(u(3)); c.drawLine(tmp.left, y - s * .1f, tmp.right, y - s * .1f, paint);
+                tmp.set(x - u(3.5f), y - u(4), x + u(3.5f), y + u(4)); round(c, tmp, 2, 0xFFFFE9B0);
+                break;
+            case M_LOCK: case M_BOSS_LOCK:
+                shape.reset(); shape.moveTo(x, y - s); shape.lineTo(x + s, y); shape.lineTo(x, y + s); shape.lineTo(x - s, y); shape.close();
+                fill(c, kind == M_LOCK ? 0xFF4DAA63 : 0xFFD8432F, 0xFFFFF0CC);
+                paint.setStyle(Paint.Style.FILL); paint.setColor(0xFF1B1712); c.drawCircle(x, y - u(2.5f), u(3.6f), paint); c.drawRect(x - u(1.6f), y - u(1), x + u(1.6f), y + u(7), paint);
+                return;
+            case M_TOKEN: skull(c, x, y, u(11), 0xFFE2B33C); break;
+            case M_HEART: heart(c, x - u(12), y - u(12), u(24), 1); break;
+            case M_DUNGEON:
+                shape.reset(); shape.moveTo(x - s, y + s); shape.lineTo(x - s, y - u(1)); shape.arcTo(x - s, y - s * 1.1f, x + s, y + s * .9f, 180, 180, false); shape.lineTo(x + s, y + s); shape.close();
+                fill(c, 0xFF2A1D12, 0xFFFFF0CC);
+                return;
+            default:
+                String sign = sign(kind);
+                if (sign == null) return;
+                paint.setStyle(Paint.Style.FILL); paint.setColor(0xFFFFF0CC); c.drawCircle(x, y, u(20), paint);
+                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(u(3)); paint.setColor(0xFF6A2F12); c.drawCircle(x, y, u(20), paint);
+                text(c, sign, x, y + u(9), 25, TEXT, Paint.Align.CENTER);
+                return;
+        }
+        if (!done) return;
+        shape.reset(); shape.moveTo(x + u(4), y - u(11)); shape.lineTo(x + u(10), y - u(5)); shape.lineTo(x + u(20), y - u(18));
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(u(8)); paint.setColor(ON_GOLD); c.drawPath(shape, paint);
+        paint.setStrokeWidth(u(4)); paint.setColor(0xFFFFFFFF); c.drawPath(shape, paint);
+    }
+    private void fill(Canvas c, int color, int line) {
+        paint.setStyle(Paint.Style.FILL); paint.setColor(color); c.drawPath(shape, paint);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(u(3)); paint.setColor(line); c.drawPath(shape, paint);
+    }
+    private void skull(Canvas c, float x, float y, float r, int color) {
+        shape.reset(); shape.addCircle(x, y - r * .2f, r, Path.Direction.CW); shape.addRect(x - r * .5f, y + r * .5f, x + r * .5f, y + r * 1.15f, Path.Direction.CW);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(u(4)); paint.setColor(ON_GOLD); c.drawPath(shape, paint);
+        paint.setStyle(Paint.Style.FILL); paint.setColor(color); c.drawPath(shape, paint);
+        paint.setColor(0xFF1B1712); c.drawCircle(x - r * .4f, y - r * .1f, r * .26f, paint); c.drawCircle(x + r * .4f, y - r * .1f, r * .26f, paint);
+    }
+    private void boss(Canvas c, float x, float y, float r) {   // a red skull with horns
+        for (int side = -1; side <= 1; side += 2) {
+            shape.reset(); shape.moveTo(x + side * r * .35f, y - r * .8f); shape.quadTo(x + side * r * 1.1f, y - r * .7f, x + side * r * .95f, y - r * 1.5f); shape.quadTo(x + side * r * 1.6f, y - r * .6f, x + side * r * .8f, y - r * .1f); shape.close();
+            fill(c, RED, ON_GOLD);
+        }
+        skull(c, x, y, r * .85f, RED);
+    }
+    /** A place's symbol, by the game's icon number */
+    private static String sign(int kind) {
+        switch (kind) {
+            case 1: return "\uD83C\uDFAD";                             // the mask shop
+            case 3: return "\u2694\uFE0F";                             // the training ground
+            case 4: return "\uD83D\uDCA3";                             // Bombchus
+            case 5: return "\uD83D\uDC7B";                             // the race under the graveyard
+            case 6: return "\uD83D\uDC38";                             // the frogs
+            case 7: return "\uD83C\uDFF9";                             // archery on horseback
+            case 8: return "\uD83D\uDC14";                             // the Cuccos
+            case 9: return "\uD83C\uDFC7";                             // the horse race
+            case 11: return "\uD83E\uDDDA";                            // a Great Fairy
+            case 13: case 14: case 15: case 18: case 19: return "\uD83D\uDECD\uFE0F";   // shops
+            case 16: case 17: case 29: return "\uD83E\uDDEA";          // potions
+            case 20: case 21: return "\uD83C\uDFAF";                   // shooting
+            case 22: return "\uD83C\uDFB3";                            // bowling
+            case 23: return "\uD83C\uDFB2";                            // the game of chests
+            case 24: return "\uD83D\uDD77\uFE0F";                      // the House of Skulltula
+            case 26: return "\u26CF\uFE0F";                            // digging
+            case 27: return "\uD83E\uDD3F";                            // diving
+            case 28: return "\uD83C\uDFA3";                            // fishing
+            case 30: return "\uD83C\uDFFA";                            // the shop of bottled things
+            case 32: return "\uD83C\uDFC3";                            // the running man
+            case 33: return "\uD83C\uDFAA";                            // the forest stage
+            case 34: return "\uD83C\uDF31";                            // beans
+            case 35: case 36: case 37: case 38: return "\uD83D\uDD28"; // the carpenters
+            default: return kind > 0 && kind < 64 ? "\uD83D\uDC64" : null;   // someone met
+        }
     }
 
     private void quests(Canvas c) {

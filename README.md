@@ -46,7 +46,8 @@ been measured.** No other device has been tested.
 
 The bottom screen costs nothing measurable: at Lon Lon Ranch, with the limit at 60 and frame generation off, the game ran at 33.2 and
 32.6 fps with the map and at 32.8 and 32.2 with it off (24 s each, in turn). It has no map where the game has none: Inside Ganon's
-Castle, the Gerudo Training Ground, the bosses' own stages. Chests and other finds are not marked on it. The picture is softer than on a Switch 2: 442 to 540 lines, scaled up. More in the
+Castle, the Gerudo Training Ground, the bosses' own stages. It marks what the game's own map marks, and
+no sooner: chests, locked doors and the boss with the compass, shops and games once met, hearts and tokens once taken; and dungeon entrances once visited. The picture is softer than on a Switch 2: 442 to 540 lines, scaled up. More in the
 [game notes](dm/games/0400486024DEC000/README.md).
 
 ## Install

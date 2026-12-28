@@ -28,6 +28,11 @@ static void copy(char *to, size_t n, const char *s) { snprintf(to, n, "%s", s); 
 
 enum { MOST = 96, FLOORS = 8, ROOMS = 64, EXITS = 24, OPENED = 128, ZONES = 48, ZONE_PTS = 64 };
 struct exit { float at[3], turn; int floor; };
+// What the game marks on its own map, and when: a dungeon's chests (ticked once open), locked doors (until opened) and boss with the compass in hand, over rooms not yet found as well; a shop, a game or a
+// fairy's fountain once met; hearts and tokens once taken; a dungeon's entrance. Kinds under 64 are MapParam's IconType of a Facility.
+enum { K_BOSS = 0, K_CHEST = 100, K_LOCK, K_BOSS_LOCK, K_TOKEN, K_HEART, K_DUNGEON, MARKS = 480 };
+struct mark { float at[3]; uint32_t flag; uint64_t id; uint8_t area, floor, kind; };
+static struct mark g_mark[MARKS]; static int g_marks;
 struct area {
     char scene[40], place[32], tex[40];   // the scene; its place's name (LocationMsg); its picture without the state, "" for none
     float x, z, h; uint8_t dungeon, floors, exits; int8_t first; float from[FLOORS]; struct exit out[EXITS];
@@ -62,18 +67,35 @@ static void pictures(const byml *cb, bnode caps, const byml *mb, bnode menu) {
 }
 static void ways_out(const byml *b, bnode list, struct area *a, int floor) {
     for (uint32_t i = 0; i < count(b, list) && a->exits < EXITS; i++) {
-        bnode x = item(b, list, i, NULL), p = get(b, x, "Trans"); if (get(b, x, "IsVisible").v != 1 || get(b, x, "IconType").v || !str(b, get(b, x, "Location"))[0] || count(b, p) != 3) continue;   // a dungeon's door (type 1) and one without a name (a grotto, the Lost Woods' paths) the game shows only once it is found
+        bnode x = item(b, list, i, NULL), p = get(b, x, "Trans"); if (get(b, x, "IsVisible").v != 1 || get(b, x, "IconType").v == 1 || !str(b, get(b, x, "Location"))[0] || count(b, p) != 3) continue;   // type 2 leads out of a dungeon; into one (type 1, a mark below) and one without a name (a grotto, the Lost Woods' paths) the game's map does not show
         struct exit *e = &a->out[a->exits++]; for (uint32_t k = 0; k < 3; k++) e->at[k] = num(item(b, p, k, NULL));
         e->turn = -num(get(b, x, "IconRotate"));   // counted against the clock
         e->floor = floor;
     }
 }
+static uint64_t wide(const byml *b, bnode x) { uint64_t v = 0; if ((x.t == 0xd4 || x.t == 0xd5) && (uint64_t)x.v + 8 <= b->n) memcpy(&v, b->p + x.v, 8); return x.t == 0xd1 || x.t == 0xd3 ? x.v : v; }
+static void mark(const byml *b, bnode x, const struct area *a, int floor, int kind, uint32_t flag, uint64_t id) {
+    bnode p = get(b, x, get(b, x, "IsUseOriginTrans").v == 1 ? "OriginTrans" : "Trans"); if (count(b, p) != 3 || g_marks >= MARKS) return;
+    struct mark *m = &g_mark[g_marks++]; for (uint32_t k = 0; k < 3; k++) m->at[k] = num(item(b, p, k, NULL));
+    m->area = (uint8_t)(a - g_area); m->floor = (uint8_t)floor; m->kind = (uint8_t)kind; m->flag = flag; m->id = id;
+}
+static void marks(const byml *b, bnode from, const struct area *a, int floor) {   // a field's, or a floor's
+    bnode l = get(b, from, "Facility"), x; uint32_t v; char n[24]; const char *s;
+#define EACH(name) l = get(b, from, name); for (uint32_t i = 0; x = item(b, l, i, NULL), i < count(b, l); i++)
+    EACH("Facility") { s = str(b, get(b, x, "GameDataHashName")); const int t = (int)num(get(b, x, "IconType")); if (*s ? t > 0 && t < 64 : a->dungeon && !t) mark(b, x, a, floor, t, *s ? gd_hash(s) : 0, 0); }
+    EACH("TBox") { snprintf(n, sizeof n, "%llu", (unsigned long long)wide(b, get(b, x, "InstanceID"))); if (gd_field(0xce0c4dfeu, gd_hash(n), &v)) mark(b, x, a, floor, K_CHEST, v, 0); }
+    EACH("Door") if (get(b, x, "IsChainLocked").v == 1) { snprintf(n, sizeof n, "%llu", (unsigned long long)wide(b, get(b, x, "InstanceID"))); if (gd_field(0x5dce1b79u, gd_hash(n), &v)) mark(b, x, a, floor, get(b, x, "IsBossRoom").v == 1 ? K_BOSS_LOCK : K_LOCK, v, 0); }
+    EACH("CollectSign") mark(b, x, a, floor, K_TOKEN, 0, wide(b, get(b, x, "InstanceID")) ^ 2);
+    EACH("CollectHeart") { s = str(b, get(b, x, "GameDataHashName")); mark(b, x, a, floor, K_HEART, *s ? gd_hash(s) : 0, wide(b, get(b, x, "ActorHash"))); }
+    EACH("EntranceAnchor") if (get(b, x, "IconType").v == 1 && get(b, x, "IsVisible").v == 1 && gd_field(0x59eb9ab3u, gd_hash(str(b, get(b, x, "Location"))), &v)) mark(b, x, a, floor, K_DUNGEON, v, 0);
+#undef EACH
+}
 static void params(const byml *b, bnode root) {
     for (uint32_t i = 0; i < count(b, root); i++) {
         const char *s; bnode x = item(b, root, i, &s), fl = get(b, x, "Floor"); struct area *a = slot(s); if (!a) continue;
-        if (!count(b, get(b, x, "Room"))) { ways_out(b, get(b, x, "EntranceAnchor"), a, 0); continue; }
+        if (!count(b, get(b, x, "Room"))) { ways_out(b, get(b, x, "EntranceAnchor"), a, 0); marks(b, x, a, 0); continue; }
         a->dungeon = 1; a->first = (int8_t)num(get(b, x, "MinFloor")); a->floors = (uint8_t)(count(b, fl) < FLOORS ? count(b, fl) : FLOORS); if (!a->place[0]) copy(a->place, sizeof a->place, s);
-        for (int k = 0; k < a->floors; k++) { bnode f = item(b, fl, (uint32_t)k, NULL); a->from[k] = num(get(b, f, "TransY")); ways_out(b, get(b, f, "EntranceAnchor"), a, k); }
+        for (int k = 0; k < a->floors; k++) { bnode f = item(b, fl, (uint32_t)k, NULL); a->from[k] = num(get(b, f, "TransY")); ways_out(b, get(b, f, "EntranceAnchor"), a, k); marks(b, f, a, k); }
     }
 }
 static void turned(const float r[3], const float v[3], const float t[3], float out[3]) {   // angles about X, Y and Z, in that order
@@ -257,6 +279,22 @@ __attribute__((visibility("default"))) int nxhost_bottom_exits(int floor, int *o
             const struct exit *e = &a->out[i]; float u = 0.5f + (e->at[0] - a->x) / a->h, v = 0.5f + (e->at[2] - a->z) / (a->h * OOT_MAP_SHAPE);
             if (u < 0 || u > 1 || v < 0 || v > 1 || (a->dungeon && e->floor != floor)) continue;
             out[3 * n] = (int)lrintf(u * 10000); out[3 * n + 1] = (int)lrintf(v * 10000); out[3 * n + 2] = (int)lrintf(e->turn); n++;
+        }
+    }
+    pthread_mutex_unlock(&g_mu); return n;
+}
+
+__attribute__((visibility("default"))) int nxhost_bottom_marks(int floor, int *out, int most) {   // what is marked on the current map: kind, u and v in 1/10000, whether ticked and the floor each; the boss of every floor
+    int n = 0; pthread_mutex_lock(&g_mu);
+    if (g_now.area >= 0 && g_area[g_now.area].tex[0]) {
+        const struct area *a = &g_area[g_now.area]; char key[80]; snprintf(key, sizeof key, "DungeonInfo.%s.IsGetCompass", a->scene); const int compass = a->dungeon && gd_bool(gd_hash(key)) == 1; if (floor < 0) floor = g_now.floor;
+        for (int i = 0; i < g_marks && n < most; i++) {
+            const struct mark *m = &g_mark[i]; if (m->area != g_now.area || (a->dungeon && m->floor != floor && m->kind != K_BOSS)) continue;
+            const float u = 0.5f + (m->at[0] - a->x) / a->h, v = 0.5f + (m->at[2] - a->z) / (a->h * OOT_MAP_SHAPE); if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+            const int is = m->flag ? gd_bool(m->flag) : m->id ? gd_flag(m->id) : 1; int show = is == 1;
+            if (m->kind == K_BOSS) show = compass; else if (m->kind == K_CHEST) show = compass && is >= 0; else if (m->kind == K_LOCK || m->kind == K_BOSS_LOCK) show = compass && !is;
+            if (!show) continue;
+            const int one[5] = {m->kind, (int)lrintf(u * 10000), (int)lrintf(v * 10000), is == 1 && (m->kind == K_CHEST || m->kind == K_TOKEN || m->kind == K_HEART), m->floor}; memcpy(out + 5 * n++, one, sizeof one);
         }
     }
     pthread_mutex_unlock(&g_mu); return n;

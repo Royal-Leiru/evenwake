@@ -10,7 +10,7 @@
 #include "oot_gmd.h"
 
 enum { MGR = 0x4e842a8, WORLD = 0x4c7e178 };
-enum { T_BOOL = 0x10, T_INT = 0xd0, T_FLOAT = 0x190, T_ENUM = 0x250, T_VEC3 = 0x3d0, T_TEXT = 0x610, T_UINT = 0x790, T_STRUCT = 0xc10 };
+enum { T_BOOL = 0x10, T_INT = 0xd0, T_FLOAT = 0x190, T_ENUM = 0x250, T_VEC3 = 0x3d0, T_TEXT = 0x610, T_UINT = 0x790, T_STRUCT = 0xc10, FLAGS = 0xc58 };
 
 static int rd(uint64_t at, void *v, size_t n) { return at > 0xffff && !plat_mem_read(at, v, n); }
 static int ptr(uint64_t at, uint64_t *v) { return !(at & 7) && rd(at, v, 8) && *v > 0xffff; }
@@ -43,6 +43,11 @@ int gd_float(uint32_t key, float *v) { uint64_t r = record(T_FLOAT, 0x28, key); 
 int gd_enum(uint32_t key, uint32_t *v) { uint64_t r = record(T_ENUM, 0x38, key); return r && rd(r + 0x1c, v, 4); }
 int gd_vec(uint32_t key, float v[3]) { uint64_t r = record(T_VEC3, 0x40, key); return r && rd(r + 0x24, v, 12); }
 int gd_bool(uint32_t key) { uint64_t r = record(T_BOOL, 0x18, key); uint8_t v; return r && rd(r + 0x16, &v, 1) ? v & 1 : -1; }
+int gd_flag(uint64_t id) {   // actors' flags have no such table: records of {number, value and kind}, sorted by number
+    uint64_t base = (uint64_t)(uintptr_t)ws_main_base(), mgr, recs, r[2]; uint32_t n; if (!base || !ptr(base + MGR, &mgr) || !rd(mgr + FLAGS, &n, 4) || !ptr(mgr + FLAGS + 8, &recs) || n > 1u << 20) return -1;
+    for (uint32_t a = 0, b = n; a < b;) { const uint32_t m = a + (b - a) / 2; if (!rd(recs + 16ull * m, r, 16)) return -1; if (r[0] == id) return (int)(r[1] >> 32 & 1); if (r[0] < id) a = m + 1; else b = m; }
+    return -1;
+}
 int gd_text(uint32_t key, char *out, size_t n) {
     char t[64]; uint64_t r = record(T_TEXT, 0x108, key); if (!r || !rd(r + 0x74, t, sizeof t)) return 0;
     t[63] = 0; size_t l = strlen(t); if (l >= n) return 0; memcpy(out, t, l + 1); return 1;

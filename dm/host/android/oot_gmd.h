@@ -7,6 +7,7 @@ uint32_t gd_hash(const char *name);                    // MurmurHash3, 32 bits, 
 int gd_int(uint32_t key, int32_t *v);                  // each: 1 when read, 0 when the build, the save or the key is not there
 int gd_uint(uint32_t key, uint32_t *v);
 int gd_bool(uint32_t key);                             // -1 unknown, else 0 or 1
+int gd_flag(uint64_t id);                              // the same of an actor, by its number in the scene's file (a Gold Skulltula's token: the number with bit 1 turned)
 int gd_enum(uint32_t key, uint32_t *v);                // the hash of the current value's name
 int gd_float(uint32_t key, float *v);
 int gd_vec(uint32_t key, float v[3]);

@@ -239,6 +239,8 @@ final class Native {
     static native int[] bottomMap(int floor);
     /** The ways out on that map: x and y in 1/10000 of the picture and the turn in degrees, for each */
     static native int[] bottomExits(int floor);
+    /** What is marked on that map, five numbers each: the kind (oot_map.c), x and y in 1/10000 of the picture, 1 when it is ticked (opened, taken), the floor; the boss of every floor */
+    static native int[] bottomMarks(int floor);
     /** An item's picture by the number bottomStatus gives it (200: the Gold Skulltula token), {width, height, ARGB...}; null when there is none */
     static native int[] bottomIcon(int which);
     /** UTF-8 in the game's language. 0: the open quests, a line each, name, tab, what to do next; 1: the current place's name */
