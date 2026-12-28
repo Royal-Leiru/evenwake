@@ -1,0 +1,28 @@
+diff --git a/src/freedreno/vulkan/tu_query_pool.cc b/src/freedreno/vulkan/tu_query_pool.cc
+index cd60c65..f650d0d 100644
+--- a/src/freedreno/vulkan/tu_query_pool.cc
++++ b/src/freedreno/vulkan/tu_query_pool.cc
+@@ -860,6 +860,23 @@ emit_copy_query_pool_results(struct tu_cmd_buffer *cmdbuf,
+     */
+    tu_cs_emit_pkt7(cs, CP_WAIT_MEM_WRITES, 0);
+ 
++   /* With the query waits batched (TU_OQ_WFI=2), an app that asks for 32-bit
++    * occlusion results a query slot apart gets them in one copy. The CP wrote
++    * all of them before it got here. The space between two results is
++    * overwritten with the slot's other fields: only for apps that leave it
++    * unused.
++    */
++   if (cmdbuf->device->physical_device->oq_wfi == 2 && queryCount &&
++       pool->vk.query_type == VK_QUERY_TYPE_OCCLUSION &&
++       stride == pool->query_stride && flags == VK_QUERY_RESULT_WAIT_BIT) {
++      tu_cs_emit_pkt7(cs, CP_MEMCPY, 5);
++      tu_cs_emit(cs, (queryCount - 1) * (stride / 4) + 1);
++      tu_cs_emit_qw(cs, occlusion_query_iova(pool, firstQuery, result));
++      tu_cs_emit_qw(cs, vk_buffer_address(&buffer->vk, dstOffset));
++      tu_cs_emit_pkt7(cs, CP_WAIT_MEM_WRITES, 0);
++      queryCount = 0;
++   }
++
+    for (uint32_t i = 0; i < queryCount; i++) {
+       uint32_t query = firstQuery + i;
+       uint64_t available_iova = query_available_iova(pool, query);

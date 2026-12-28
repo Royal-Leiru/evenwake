@@ -438,7 +438,6 @@ static VkResult VKAPI_CALL csm_rl(VkDevice d, const VkShaderModuleCreateInfo *ci
     }
     if (mode == 2 && VKA_ENV("DM_VK_RAWLOAD_ONE", 1)) {   // the two-body vertex shaders: only the body whose loads are direct now
         size_t n1 = 0; int why = 0; uint32_t *o1 = vka_spv_rawload_one(o, on, &n1, &why);
-        if (!o1) VLOG("raw loads: one body: refused %d (%zu words)", why, on);
         if (o1) {
             free(o); o = o1; on = n1;
             uint64_t k = atomic_fetch_add(&g_rl_one, 1) + 1;

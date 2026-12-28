@@ -230,7 +230,7 @@ static struct { VkQueryPool pool; int precise; PFN_vkResetQueryPool hreset; PFN_
 static int g_oq = -1;                           // 1 counted; 0 the constant 1 (DM_VK_OCCLUSION=0, no device, no host query reset or no pool); -1 not decided yet
 static int g_oq_count, g_oq_fresh, g_oq_open;   // a samples-passed reset came (draws count); a reset since the last report (its count starts from 0); a query is active in the open pass
 static int g_oq_mute;                           // the segment's report is one nothing tests (DM_VK_OQ_TESTED): its draws begin no query and it counts 1
-// DM_VK_OQ_COND=1 (live): a segment whose draws all stand under one render condition begins no query: the pass that counted its object did so already. Its report reads the condition's
+// DM_VK_OQ_COND (live, default 1): a segment whose draws all stand under one render condition begins no query: the pass that counted its object did so already. Its report reads the condition's
 // own outcome, taken from the two records when it is written (oq_done; they were written before it, in order). g_oq_by: the condition's records (0: none), g_oq_bym its mode,
 // g_oq_d0 the draws at the segment's reset, g_oq_bye 1 + the draws where conditioning was switched off again (0: still on)
 static uint64_t g_oq_by, g_oq_d0, g_oq_bye; static uint32_t g_oq_bym;
@@ -278,9 +278,36 @@ void vka_oq_draw(void) {   // vka_draw.c: a draw about to be recorded in the ope
     if (g_oq_head + 1 - (ready - OQ_N) > g_oqs_fly) g_oqs_fly = g_oq_head + 1 - (ready - OQ_N);
     oq_rec((uint32_t)(g_oq_head % OQ_N), 0); g_oq_want[g_oq_head % OQ_N] = 1; g_oq_head++; g_oq_open = 1; g_oqs_q++;
 }
+static uint64_t g_rcs_n[RCG_N], g_rcs_d[RCG_N], g_rcs_fb[RCGF_N], g_rcs_gread, g_rcs_gunread, g_rcs_gskip, g_rcs_gskipd, g_rcs_copies, g_rcs_cq;   // statistics (rc_stats)
+// DM_VK_OQ_AUTO (live, default 1; only with batched query waits, TU_OQ_WFI=2): samples are counted only where that pays. The game draws several hundred test boxes a frame that are left out while nothing counts (vka_draw.c), so counting
+// costs about a millisecond on an Adreno 740 and wins only where enough of what the boxes test is hidden. Counting stays off (reports read 1, the DM_VK_OCCLUSION=0 path) but for OQA_PROBE
+// frames in every OQA_EVERY; it goes on while the draws the GPU left out are at least OQA_ON percent of the blocks it decided, and off again below OQA_OFF. A drawn segment's report always
+// reads 1 with it (oq_done), so what the game reads does not change when counting goes on or off
+enum { OQA_EVERY = 120, OQA_PROBE = 8, OQA_WIN = 60, OQA_MIN = 100, OQA_ON = 38, OQA_OFF = 35 };
+static int oq_auto(void) { return V.query_draw_count && VKA_ENV("DM_VK_OQ_AUTO", 1); }
+static int oq_auto_off(void) {   // at a samples-passed reset: 1 = not counted now
+    static uint64_t f0, f1, r0, d0; static int on;
+    if (!oq_auto()) return 0;
+    if (g_frame != f1) {
+        f1 = g_frame;
+        uint64_t at = f1 - f0, rd = g_rcs_gread - r0, dr = g_rcs_gskipd - d0;
+        if (at >= (on ? OQA_WIN : OQA_EVERY)) {
+            int now = rd >= OQA_MIN && dr * 100 >= rd * (on ? OQA_OFF : OQA_ON);
+            if (now != on) VLOG("occlusion queries: counting %s at frame %llu (%llu draws hidden of %llu blocks tested)", now ? "on" : "off", (unsigned long long)g_frame, (unsigned long long)dr, (unsigned long long)rd);
+            on = now; f0 = f1; r0 = g_rcs_gread; d0 = g_rcs_gskipd; at = 0;
+        }
+    }
+    return !on && f1 - f0 >= OQA_PROBE;
+}
 static void oq_reset(int mute) {   // OP_RESET_COUNTER(SAMPLES_PASSED); mute: the report after it is one nothing tests (oq_unread)
     g_oqs_reset++;
     if (!oq_on()) return;
+    if (oq_auto_off()) {   // (nothing else: an instanced run goes on over the reset, as with DM_VK_OCCLUSION=0)
+        if (!g_oq_count) return;
+        oq_close(); vka_draw_run_break();
+        if (g_oq_head > g_oq_seg0 && g_cb) post((pop){6, 0, 0, 0, 0, g_oq_seg0, g_oq_head});
+        g_oq_seg0 = g_oq_head; g_oq_count = g_oq_mute = g_oq_fresh = 0; g_oq_lost = 0; g_oq_by = 0; return;
+    }
     oq_close(); if (!g_oq_mute || !mute) vka_draw_run_break();   // (between two segments without queries an instanced run goes on)
     g_oq_mute = mute; g_oq_by = g_oq_bye = 0; g_oq_d0 = g_stat_draws;
     if (g_oq_head > g_oq_seg0 && g_cb) post((pop){6, 0, 0, 0, 0, g_oq_seg0, g_oq_head});   // the queries since the last report: no report reads them (after a hang they are not given back)
@@ -334,7 +361,8 @@ static void oq_done(const pop *o, uint64_t ticks) {   // post_run, after the fen
         g_oq_acc += sum;
         if (!g_oq_acc) atomic_fetch_add_explicit(&g_oqs_zero, 1, memory_order_relaxed);
         // DM_VK_OQ_MIN1=1 (diagnostic, live): a counted report of 0 samples writes 1, so nothing is hidden by occlusion while reports keep their timing
-        uint64_t rec[2] = {!g_oq_acc && VKA_ENV("DM_VK_OQ_MIN1", 0) ? 1 : g_oq_acc, ticks}; memcpy((void *)(uintptr_t)o->addr, rec, sizeof rec);
+        int one = oq_auto() ? o->q1 > o->q0 || o->v || o->type >= OQ_AS_COND : !g_oq_acc && VKA_ENV("DM_VK_OQ_MIN1", 0);
+        uint64_t rec[2] = {one ? 1 : g_oq_acc, ticks}; memcpy((void *)(uintptr_t)o->addr, rec, sizeof rec);
     }
     if (o->q1 > o->q0 && !vka_hung()) {   // given back, in order
         for (uint64_t q = o->q0; q < o->q1 && !vka_hung();) { uint32_t s = (uint32_t)(q % OQ_N), k = (uint32_t)(o->q1 - q < OQ_N - s ? o->q1 - q : OQ_N - s); OQ.hreset(V.dev, OQ.pool, s, k); q += k; }
@@ -380,7 +408,6 @@ static unsigned g_rc_paths;   // local to the replay worker, reset for each comm
 static uint64_t g_sub_queries0;
 static int g_rcg_on;   // conditional rendering is active in the open pass
 static uint64_t g_rcg_lo, g_rcg_copied;   // queries whose results are copied into the predicate buffer: lo .. copied (sequence numbers; copied: recorded)
-static uint64_t g_rcs_n[RCG_N], g_rcs_d[RCG_N], g_rcs_fb[RCGF_N], g_rcs_gread, g_rcs_gunread, g_rcs_gskip, g_rcs_gskipd, g_rcs_copies, g_rcs_cq;   // statistics (rc_stats)
 enum { G_ST = 48 };   // bytes from one result to the next in the predicate buffer: Turnip's own query slots, so its copy can be one block (the bytes between are not used)
 enum { RCG_RING = 8192 };   // GPU-predicated blocks whose results are read back for the statistics
 typedef struct { uint64_t sub, q; uint32_t draws, inv; } rcg_ent; static rcg_ent g_rcgr[RCG_RING]; static uint64_t g_rcgr_h, g_rcgr_t; static int64_t g_rcg_cur = -1;
@@ -2605,7 +2632,7 @@ static int oq_unread(const uint8_t *p) {
 // OP_RENDER_COND on two counter records (mode 0 / 1): 1 = skipped on the CPU. Sets S.rc_cat and, for a block that goes to the GPU, S.rc_gpu / rc_slot / rc_inv
 static int rc_cond(const p_render_cond *rc, const uint8_t *next) {
     if (g_oq_by) { g_oq_by = 0; if (!g_oq_lost) g_oq_lost = 1; }   // a second condition in the segment: its report reads 1
-    else if (g_oq_count && g_oq_fresh && !g_oq_mute && !g_oq_open && !g_oq_lost && g_oq_head == g_oq_seg0 && g_stat_draws == g_oq_d0 && g_cb && VKA_ENV("DM_VK_OQ_COND", 0)) {
+    else if (g_oq_count && g_oq_fresh && !g_oq_mute && !g_oq_open && !g_oq_lost && g_oq_head == g_oq_seg0 && g_stat_draws == g_oq_d0 && g_cb && VKA_ENV("DM_VK_OQ_COND", 1)) {
         g_oq_mute = 1; g_oq_by = rc->addr; g_oq_bym = rc->mode; g_oq_bye = 0;
     }
     int on = VKA_ENV("DM_VK_RC_GPU", 0) != 0, why, which, inv; uint64_t q[2]; rcg_side s[2];

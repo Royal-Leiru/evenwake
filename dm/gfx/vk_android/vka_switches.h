@@ -333,7 +333,8 @@
     X(DM_VK_ONE_LANE_BASE,       VKS_AT_USE, restart, shader, "", 0, "0: a compute shader whose subgroup operations run as one-invocation subgroups takes its base module, not its...") \
     X(DM_VK_OQ_MIN1,             0, live, sync, "", 0, "1: a counted samples-passed report of 0 writes 1 (diagnostic: nothing is hidden by occlusion, report timing kept)") \
     X(DM_VK_OQ_SPLIT_PASS,       VKS_AT_USE, live, sync, "", 0, "0 or 1 to override closing a depth pass after an active occlusion query is reported. On Qualcomm when the...") \
-    X(DM_VK_OQ_COND,             0, live, sync, "", 0, "1: draws under a render condition begin no occlusion query; the samples-passed report after them reads what the condition decided (1 drawn, 0 hidden)") \
+    X(DM_VK_OQ_COND,             1, live, sync, "", 0, "0: draws under a render condition begin an occlusion query of their own; by default the samples-passed report after them reads what the condition decided (1 drawn, 0 hidden)") \
+    X(DM_VK_OQ_AUTO,             1, live, sync, "", 0, "0: with batched query waits (TU_OQ_WFI=2), count samples passed all the time; by default only while enough of what they test is hidden (a few frames every two seconds find out)") \
     X(DM_VK_OQ_TESTED,           0, live, sync, "", 0, "1: the draws before a samples-passed report no render condition tests begin no occlusion query; the report writes 1") \
     X(DM_VK_OVERLAY,             1, live, present, "", 0, "0: the launcher's overlay (build tag, frame rate and its items) is shown by Android views over the game...") \
     X(DM_VK_PACE_LOG,            5000, live, perf, "", 0, "=<ms>: a [vk] pace line every that many ms: intervals, fps, GPU busy and span p50/p90, the replay's recording...") \
