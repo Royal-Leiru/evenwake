@@ -16,7 +16,7 @@ The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. About 30 fps in
 
 - **Steady 30 fps** by default, and the game's own dynamic resolution aims at it.
 - **About 30 fps in Hyrule Field.** 29.7 fps as an adult and 33.9 as a child, with the limit raised to 60 and frame generation off (25.4 as an adult with 1.4).
-- **Shaders are made before you play.** The first start makes every shader known for the game, about ten minutes on the Thor. Skipping it means short freezes while the rest is made. A shader nobody has met yet can still cause one.
+- **Shaders are made before you play.** The first start makes every shader known for the game, about 10 to 15 minutes on the Thor. Skipping it means short freezes while the rest is made. A shader nobody has met yet can still cause one.
 - **Even frame generation.** Generated pictures are shown at even intervals, and no longer hold up the game. It costs
   about 17 ms of extra input delay.
 - **Plants follow the load.** They are drawn nearer only when a view is too heavy.
