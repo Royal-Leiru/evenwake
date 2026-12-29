@@ -3,7 +3,7 @@
 <h1 align="center">Evenwake</h1>
 
 <p align="center">An Asterwake fork tuned for one game on one handheld:<br>
-The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. 30+ fps in Hyrule Field, and a steady 30 fps in Kokiri Forest, shown as 60.</p>
+The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. About 30 fps in Hyrule Field, and a steady 30 fps in Kokiri Forest, shown as 60.</p>
 
 > [!IMPORTANT]
 > **No game is included, and none will be.** You need your own copy of the game, dumped from your own console. Evenwake
@@ -15,11 +15,12 @@ The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. 30+ fps in Hyru
 ## What is different from Asterwake
 
 - **Steady 30 fps** by default, and the game's own dynamic resolution aims at it.
-- **30+ fps in Hyrule Field.** 31 to 34 fps on average with the limit raised to 60 and frame generation off (two short looks, at night).
+- **About 30 fps in Hyrule Field.** 29.7 fps as an adult and 33.9 as a child, with the limit raised to 60 and frame generation off (25.4 as an adult with 1.4).
+- **Shaders are made before you play.** The first start makes every shader known for the game, about ten minutes on the Thor. Skipping it means short freezes while the rest is made. A shader nobody has met yet can still cause one.
 - **Even frame generation.** Generated pictures are shown at even intervals, and no longer hold up the game. It costs
   about 17 ms of extra input delay.
 - **Plants follow the load.** They are drawn nearer only when a view is too heavy.
-- **Lighter defaults for the Adreno 740:** thinner grass, simpler shadows, fewer reflection updates, no occlusion counts.
+- **Lighter defaults for the Adreno 740:** thinner grass, simpler shadows, fewer reflection updates, occlusion counts only where they pay.
 - **RAM saver on by default,** so Android is less likely to close the game when you press Home. It still can if other apps need the memory: save first.
 - **Bottom screen.** The Thor's lower screen shows a large map of where you are, for the fields, towns and dungeons, with your
   position, hearts, magic, rupees, the frame rate, the item on ZR and how many are left, Gold Skulltulas and Pieces of Heart.
@@ -40,9 +41,18 @@ The Legend of Zelda: Ocarina of Time (Switch 2) on the AYN Thor. 30+ fps in Hyru
 | Link's porch | 30.0 | 60.0 | 22.2 |
 | Link's house | 30.0 | 60.0 | 24.4 |
 
-The heaviest forest view found ran at 29.6. Two short looks at Hyrule Field at night, with the limit raised to
-60 and frame generation off, ran at 31 to 34, with dips to about 23 (1 % low). **Castle Town and the dungeons have not
-been measured.** No other device has been tested.
+The heaviest forest view found ran at 29.6. No other device has been tested.
+
+The open world with the limit raised to 60 and frame generation off, December 28, 2026 (average game fps, 2 x 20 s, adult Link):
+
+| Place | 1.4 | 1.5 |
+|---|---|---|
+| Hyrule Field | 25.4 | 29.7 |
+| Kakariko Village | 31.0 | 32.1 |
+| Zora's River | 32.1 | 33.7 |
+
+As a child, 1.5 ran at 33.9 in Hyrule Field, 43.2 in Kokiri Forest and 34 to 42 in the Market. **The dungeons have not been measured.** Loading a
+new area still pauses the picture for a moment, and on rare occasions the graphics driver stops for about a second and goes on; the cause is not known yet.
 
 The bottom screen costs nothing measurable: at Lon Lon Ranch, with the limit at 60 and frame generation off, the game ran at 33.2 and
 32.6 fps with the map and at 32.8 and 32.2 with it off (24 s each, in turn). It has no map where the game has none: Inside Ganon's
@@ -58,7 +68,7 @@ no sooner: chests, locked doors and the boss with the compass, shops and games o
 4. Optional: frame generation needs `Lossless.dll` from your own copy of Lossless Scaling. Pick it in the settings.
 5. Optional: to bring a save over, use **Saves › Back up saves** in Asterwake, then **Saves › Import save** in Evenwake.
 
-From 1.5 on, Evenwake asks GitHub at start whether this project has a newer release, and shows its notes with **Update** and **Later**. Nothing is downloaded or installed unless you choose it. Version 1.4 and older do not check: install the newer APK over the old one. Uninstalling deletes the saves.
+From 1.5 on, Evenwake asks GitHub at start whether this project has a newer release, and shows its notes with **Update** and **Later**. Nothing is downloaded or installed unless you choose it. Version 1.4 and older do not check: install the newer APK over the old one, and don't uninstall first: uninstalling deletes the saves.
 
 ## Build
 
@@ -66,7 +76,7 @@ As Asterwake ([ASTERWAKE.md](ASTERWAKE.md)), with these properties:
 
 ```
 ./gradlew apk -PnxGames=0400486024DEC000 -PnxApp=evenwake -PnxLabel=Evenwake -PnxEvenwake=true \
-  -PnxVersion=1.4 -PnxVersionCode=106 -PnxThorDriver=<turnip zip> -PnxPackStage=<stage>
+  -PnxVersion=1.5 -PnxVersionCode=107 -PnxThorDriver=<turnip zip> -PnxPackStage=<stage>
 ```
 
 ## Licence and credits
